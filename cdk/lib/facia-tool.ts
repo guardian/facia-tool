@@ -29,6 +29,7 @@ import { HttpOrigin } from 'aws-cdk-lib/aws-cloudfront-origins';
 import { AttributeType, Table } from 'aws-cdk-lib/aws-dynamodb';
 import {
 	InstanceType,
+	Peer,
 	Port,
 	SecurityGroup,
 	UserData,
@@ -78,6 +79,8 @@ export interface FaciaToolProps extends GuStackProps {
 	frontPressedTable: string;
 	/** The database's security group, from the `FaciaEditions` stack. */
 	databaseSecurityGroupId: string;
+	/** AWS-managed CloudFront origin-facing IPv4 prefix list in the ALB's region. */
+	cloudFrontOriginPrefixListId: string;
 	instanceType: string;
 	minimumInstances: number;
 	maximumInstances: number;
@@ -100,7 +103,10 @@ export class FaciaTool extends GuStack {
 
 		const ec2App = new GuEc2App(this, {
 			app,
-			access: { scope: AccessScope.PUBLIC },
+			access: {
+				scope: AccessScope.RESTRICTED,
+				cidrRanges: [Peer.prefixList(props.cloudFrontOriginPrefixListId)],
+			},
 			applicationPort,
 			instanceType: new InstanceType(props.instanceType),
 			monitoringConfiguration: {

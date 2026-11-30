@@ -3,6 +3,50 @@ import { Match, Template } from 'aws-cdk-lib/assertions';
 import { FaciaEditions } from './facia-editions';
 import { FaciaTool } from './facia-tool';
 
+const expectCloudFrontOnlyAlbIngress = (template: Template) => {
+	const albGroup = {
+		'Fn::GetAtt': ['LoadBalancerFaciatoolSecurityGroupF59B8036', 'GroupId'],
+	};
+	const cloudFrontGroup = {
+		'Fn::GetAtt': ['RestrictedIngressSecurityGroupFaciatool6A0BEAA0', 'GroupId'],
+	};
+	template.hasResourceProperties('AWS::ElasticLoadBalancingV2::LoadBalancer', {
+		Scheme: 'internet-facing',
+		SecurityGroups: [albGroup, cloudFrontGroup],
+	});
+	const groups = template.findResources('AWS::EC2::SecurityGroup');
+	for (const logicalId of [
+		'LoadBalancerFaciatoolSecurityGroupF59B8036',
+		'RestrictedIngressSecurityGroupFaciatool6A0BEAA0',
+	]) {
+		const group: unknown = groups[logicalId];
+		expect(group).toBeDefined();
+		expect(group).not.toHaveProperty('Properties.SecurityGroupIngress');
+	}
+	expect(
+		template.findResources('AWS::EC2::SecurityGroupIngress', {
+			Properties: { GroupId: albGroup },
+		}),
+	).toEqual({});
+	expect(
+		template.findResources('AWS::EC2::SecurityGroupIngress', {
+			Properties: { GroupId: cloudFrontGroup },
+		}),
+	).toEqual({
+		RestrictedIngressSecurityGroupFaciatoolfrompl4fa045264435E8E0F11: {
+			Type: 'AWS::EC2::SecurityGroupIngress',
+			Properties: {
+				Description: 'Allow access on port 443 from pl-4fa04526',
+				FromPort: 443,
+				GroupId: cloudFrontGroup,
+				IpProtocol: 'tcp',
+				SourcePrefixListId: 'pl-4fa04526',
+				ToPort: 443,
+			},
+		},
+	});
+};
+
 describe('The FaciaTool stack', () => {
 	it('matches the CODE snapshot', () => {
 		const app = new App();
@@ -21,11 +65,13 @@ describe('The FaciaTool stack', () => {
 			authDomain: 'code.dev-gutools.co.uk',
 			frontPressedTable: 'front-pressed-lambda-CODE-DynamoDBTable-1CY26GZDUP0OU',
 			databaseSecurityGroupId: editions.databaseSecurityGroupId,
+			cloudFrontOriginPrefixListId: 'pl-4fa04526',
 			instanceType: 't4g.small',
 			minimumInstances: 1,
 			maximumInstances: 2,
 		});
 		const template = Template.fromStack(stack);
+		expectCloudFrontOnlyAlbIngress(template);
 		template.hasResourceProperties('AWS::SSM::Parameter', {
 			Name: '/infosec/waf/services/CODE/facia-tool-alb-arn',
 			Type: 'String',
@@ -64,11 +110,13 @@ describe('The FaciaTool stack', () => {
 			authDomain: 'gutools.co.uk',
 			frontPressedTable: 'front-pressed-lambda-PROD-DynamoDBTable-M03VC0RYBQ1W',
 			databaseSecurityGroupId: editions.databaseSecurityGroupId,
+			cloudFrontOriginPrefixListId: 'pl-4fa04526',
 			instanceType: 't4g.medium',
 			minimumInstances: 3,
 			maximumInstances: 6,
 		});
 		const template = Template.fromStack(stack);
+		expectCloudFrontOnlyAlbIngress(template);
 		template.hasResourceProperties('AWS::SSM::Parameter', {
 			Name: '/infosec/waf/services/PROD/facia-tool-alb-arn',
 			Type: 'String',
