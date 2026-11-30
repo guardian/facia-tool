@@ -72,11 +72,9 @@ describe('The FaciaTool stack', () => {
 		});
 		const template = Template.fromStack(stack);
 		expectCloudFrontOnlyAlbIngress(template);
-		template.hasResourceProperties('AWS::SSM::Parameter', {
-			Name: '/infosec/waf/services/CODE/facia-tool-alb-arn',
-			Type: 'String',
-			Value: { Ref: 'LoadBalancerFaciatool65BDBE55' },
-		});
+		expect(template.findResources('AWS::SSM::Parameter', {
+			Properties: { Name: '/infosec/waf/services/CODE/facia-tool-alb-arn' },
+		})).toEqual({});
 		expect(template.findResources('AWS::SSM::Parameter', {
 			Properties: { Name: '/CODE/cms-fronts/faciaWebAclArn' },
 		})).toEqual({});
@@ -117,11 +115,9 @@ describe('The FaciaTool stack', () => {
 		});
 		const template = Template.fromStack(stack);
 		expectCloudFrontOnlyAlbIngress(template);
-		template.hasResourceProperties('AWS::SSM::Parameter', {
-			Name: '/infosec/waf/services/PROD/facia-tool-alb-arn',
-			Type: 'String',
-			Value: { Ref: 'LoadBalancerFaciatool65BDBE55' },
-		});
+		expect(template.findResources('AWS::SSM::Parameter', {
+			Properties: { Name: '/infosec/waf/services/PROD/facia-tool-alb-arn' },
+		})).toEqual({});
 		expect(
 			template.findResources('AWS::SSM::Parameter', {
 				Properties: { Name: '/PROD/cms-fronts/faciaWebAclArn' },
