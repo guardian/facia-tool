@@ -107,10 +107,12 @@ export class FaciaTool extends GuStack {
 
 		const ec2App = new GuEc2App(this, {
 			app,
-			access: {
-				scope: AccessScope.RESTRICTED,
-				cidrRanges: [Peer.prefixList(props.cloudFrontOriginPrefixListId)],
-			},
+			access: this.stage === 'CODE'
+				? {
+						scope: AccessScope.RESTRICTED,
+						cidrRanges: [Peer.prefixList(props.cloudFrontOriginPrefixListId)],
+					}
+				: { scope: AccessScope.PUBLIC },
 			applicationPort,
 			instanceType: new InstanceType(props.instanceType),
 			monitoringConfiguration: {

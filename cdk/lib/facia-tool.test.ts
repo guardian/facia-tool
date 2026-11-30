@@ -161,7 +161,6 @@ describe('The FaciaTool stack', () => {
 			maximumInstances: 6,
 		});
 		const template = Template.fromStack(stack);
-		expectCloudFrontOnlyAlbIngress(template);
 		expectOriginHeaderPreparation(template);
 		expect(template.findResources('AWS::SSM::Parameter', {
 			Properties: { Name: '/infosec/waf/services/PROD/facia-tool-alb-arn' },
