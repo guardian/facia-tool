@@ -41,6 +41,7 @@ exports[`The FaciaTool stack matches the CODE snapshot 1`] = `
       "GuAccessLoggingBucketParameter",
       "GuApplicationTargetGroup",
       "GuHttpsApplicationListener",
+      "GuSecurityGroup",
       "GuAlb5xxPercentageAlarm",
       "GuUnhealthyInstancesAlarm",
       "GuCname",
@@ -319,6 +320,36 @@ exports[`The FaciaTool stack matches the CODE snapshot 1`] = `
       "Type": "AWS::CertificateManager::Certificate",
       "UpdateReplacePolicy": "Retain",
     },
+    "CloudFrontOriginSecret977AA171": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "Description": "CloudFront origin verification for facia-tool CODE",
+        "GenerateSecretString": {
+          "ExcludePunctuation": true,
+          "PasswordLength": 64,
+        },
+        "Tags": [
+          {
+            "Key": "gu:cdk:version",
+            "Value": "TEST",
+          },
+          {
+            "Key": "gu:repo",
+            "Value": "guardian/facia-tool",
+          },
+          {
+            "Key": "Stack",
+            "Value": "cms-fronts",
+          },
+          {
+            "Key": "Stage",
+            "Value": "CODE",
+          },
+        ],
+      },
+      "Type": "AWS::SecretsManager::Secret",
+      "UpdateReplacePolicy": "Retain",
+    },
     "CloudwatchPolicyFEF3FFD1": {
       "Properties": {
         "PolicyDocument": {
@@ -389,6 +420,27 @@ exports[`The FaciaTool stack matches the CODE snapshot 1`] = `
         "SourceSecurityGroupId": {
           "Fn::GetAtt": [
             "LoadBalancerFaciatoolSecurityGroupF59B8036",
+            "GroupId",
+          ],
+        },
+        "ToPort": 9000,
+      },
+      "Type": "AWS::EC2::SecurityGroupIngress",
+    },
+    "DatabaseAccessSecurityGroupFaciatoolfromFaciaTooleuwest1CODERestrictedIngressSecurityGroupFaciatoolC00BD4BD9000090C6FE5": {
+      "Properties": {
+        "Description": "Load balancer to target",
+        "FromPort": 9000,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "DatabaseAccessSecurityGroupFaciatool6BB0DD52",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "SourceSecurityGroupId": {
+          "Fn::GetAtt": [
+            "RestrictedIngressSecurityGroupFaciatool6A0BEAA0",
             "GroupId",
           ],
         },
@@ -596,6 +648,23 @@ exports[`The FaciaTool stack matches the CODE snapshot 1`] = `
                 ],
               },
               "Id": "facia-tool",
+              "OriginCustomHeaders": [
+                {
+                  "HeaderName": "X-Gu-Facia-Origin-Verify",
+                  "HeaderValue": {
+                    "Fn::Join": [
+                      "",
+                      [
+                        "{{resolve:secretsmanager:",
+                        {
+                          "Ref": "CloudFrontOriginSecret977AA171",
+                        },
+                        ":SecretString:::}}",
+                      ],
+                    ],
+                  },
+                },
+              ],
             },
           ],
           "PriceClass": "PriceClass_All",
@@ -874,6 +943,27 @@ exports[`The FaciaTool stack matches the CODE snapshot 1`] = `
       },
       "Type": "AWS::EC2::SecurityGroupIngress",
     },
+    "GuHttpsEgressSecurityGroupFaciatoolfromFaciaTooleuwest1CODERestrictedIngressSecurityGroupFaciatoolC00BD4BD90009A42FAD9": {
+      "Properties": {
+        "Description": "Load balancer to target",
+        "FromPort": 9000,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "GuHttpsEgressSecurityGroupFaciatoolC5C70906",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "SourceSecurityGroupId": {
+          "Fn::GetAtt": [
+            "RestrictedIngressSecurityGroupFaciatool6A0BEAA0",
+            "GroupId",
+          ],
+        },
+        "ToPort": 9000,
+      },
+      "Type": "AWS::EC2::SecurityGroupIngress",
+    },
     "GuLogShippingPolicy981BFE5A": {
       "Properties": {
         "PolicyDocument": {
@@ -1099,6 +1189,67 @@ exports[`The FaciaTool stack matches the CODE snapshot 1`] = `
       },
       "Type": "AWS::ElasticLoadBalancingV2::Listener",
     },
+    "ListenerFaciatoolCloudFrontOriginRule790BD8C4": {
+      "Properties": {
+        "Actions": [
+          {
+            "TargetGroupArn": {
+              "Ref": "TargetGroupFaciatool7B903AE5",
+            },
+            "Type": "forward",
+          },
+        ],
+        "Conditions": [
+          {
+            "Field": "http-header",
+            "HttpHeaderConfig": {
+              "HttpHeaderName": "X-Gu-Facia-Origin-Verify",
+              "Values": [
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "{{resolve:secretsmanager:",
+                      {
+                        "Ref": "CloudFrontOriginSecret977AA171",
+                      },
+                      ":SecretString:::}}",
+                    ],
+                  ],
+                },
+              ],
+            },
+          },
+        ],
+        "ListenerArn": {
+          "Ref": "ListenerFaciatool63715AFF",
+        },
+        "Priority": 1,
+        "Tags": [
+          {
+            "Key": "App",
+            "Value": "facia-tool",
+          },
+          {
+            "Key": "gu:cdk:version",
+            "Value": "TEST",
+          },
+          {
+            "Key": "gu:repo",
+            "Value": "guardian/facia-tool",
+          },
+          {
+            "Key": "Stack",
+            "Value": "cms-fronts",
+          },
+          {
+            "Key": "Stage",
+            "Value": "CODE",
+          },
+        ],
+      },
+      "Type": "AWS::ElasticLoadBalancingV2::ListenerRule",
+    },
     "LoadBalancerFaciatool65BDBE55": {
       "Properties": {
         "LoadBalancerAttributes": [
@@ -1137,6 +1288,12 @@ exports[`The FaciaTool stack matches the CODE snapshot 1`] = `
               "GroupId",
             ],
           },
+          {
+            "Fn::GetAtt": [
+              "RestrictedIngressSecurityGroupFaciatool6A0BEAA0",
+              "GroupId",
+            ],
+          },
         ],
         "Subnets": {
           "Ref": "PublicSubnets",
@@ -1170,15 +1327,6 @@ exports[`The FaciaTool stack matches the CODE snapshot 1`] = `
     "LoadBalancerFaciatoolSecurityGroupF59B8036": {
       "Properties": {
         "GroupDescription": "Automatically created Security Group for ELB FaciaTooleuwest1CODELoadBalancerFaciatoolE2C6B7C9",
-        "SecurityGroupIngress": [
-          {
-            "CidrIp": "0.0.0.0/0",
-            "Description": "Allow from anyone on port 443",
-            "FromPort": 443,
-            "IpProtocol": "tcp",
-            "ToPort": 443,
-          },
-        ],
         "Tags": [
           {
             "Key": "App",
@@ -1562,6 +1710,113 @@ exports[`The FaciaTool stack matches the CODE snapshot 1`] = `
         ],
       },
       "Type": "AWS::IAM::Policy",
+    },
+    "RestrictedIngressSecurityGroupFaciatool6A0BEAA0": {
+      "Properties": {
+        "GroupDescription": "Allow restricted ingress from CIDR ranges",
+        "Tags": [
+          {
+            "Key": "App",
+            "Value": "facia-tool",
+          },
+          {
+            "Key": "gu:cdk:version",
+            "Value": "TEST",
+          },
+          {
+            "Key": "gu:repo",
+            "Value": "guardian/facia-tool",
+          },
+          {
+            "Key": "Stack",
+            "Value": "cms-fronts",
+          },
+          {
+            "Key": "Stage",
+            "Value": "CODE",
+          },
+        ],
+        "VpcId": {
+          "Ref": "VpcId",
+        },
+      },
+      "Type": "AWS::EC2::SecurityGroup",
+    },
+    "RestrictedIngressSecurityGroupFaciatoolfrompl4fa045264435E8E0F11": {
+      "Properties": {
+        "Description": "Allow access on port 443 from pl-4fa04526",
+        "FromPort": 443,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "RestrictedIngressSecurityGroupFaciatool6A0BEAA0",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "SourcePrefixListId": "pl-4fa04526",
+        "ToPort": 443,
+      },
+      "Type": "AWS::EC2::SecurityGroupIngress",
+    },
+    "RestrictedIngressSecurityGroupFaciatooltoFaciaTooleuwest1CODECapiEndpointSecurityGroup274185A89000126FB1B8": {
+      "Properties": {
+        "Description": "Load balancer to target",
+        "DestinationSecurityGroupId": {
+          "Ref": "CapiEndpointSsmKeyNewVPC",
+        },
+        "FromPort": 9000,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "RestrictedIngressSecurityGroupFaciatool6A0BEAA0",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "ToPort": 9000,
+      },
+      "Type": "AWS::EC2::SecurityGroupEgress",
+    },
+    "RestrictedIngressSecurityGroupFaciatooltoFaciaTooleuwest1CODEDatabaseAccessSecurityGroupFaciatool7F8C6F7D9000D6367A74": {
+      "Properties": {
+        "Description": "Load balancer to target",
+        "DestinationSecurityGroupId": {
+          "Fn::GetAtt": [
+            "DatabaseAccessSecurityGroupFaciatool6BB0DD52",
+            "GroupId",
+          ],
+        },
+        "FromPort": 9000,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "RestrictedIngressSecurityGroupFaciatool6A0BEAA0",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "ToPort": 9000,
+      },
+      "Type": "AWS::EC2::SecurityGroupEgress",
+    },
+    "RestrictedIngressSecurityGroupFaciatooltoFaciaTooleuwest1CODEGuHttpsEgressSecurityGroupFaciatoolFBAECB429000DF41A06E": {
+      "Properties": {
+        "Description": "Load balancer to target",
+        "DestinationSecurityGroupId": {
+          "Fn::GetAtt": [
+            "GuHttpsEgressSecurityGroupFaciatoolC5C70906",
+            "GroupId",
+          ],
+        },
+        "FromPort": 9000,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "RestrictedIngressSecurityGroupFaciatool6A0BEAA0",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "ToPort": 9000,
+      },
+      "Type": "AWS::EC2::SecurityGroupEgress",
     },
     "RunFaciaToolLocally": {
       "Properties": {
@@ -2368,22 +2623,6 @@ exports[`The FaciaTool stack matches the CODE snapshot 1`] = `
       },
       "Type": "AWS::IAM::Policy",
     },
-    "WafLoadBalancerArnD024167F": {
-      "Properties": {
-        "Name": "/infosec/waf/services/CODE/facia-tool-alb-arn",
-        "Tags": {
-          "Stack": "cms-fronts",
-          "Stage": "CODE",
-          "gu:cdk:version": "TEST",
-          "gu:repo": "guardian/facia-tool",
-        },
-        "Type": "String",
-        "Value": {
-          "Ref": "LoadBalancerFaciatool65BDBE55",
-        },
-      },
-      "Type": "AWS::SSM::Parameter",
-    },
     "cmsfrontsCODEfaciatoolB7C60B51": {
       "DependsOn": [
         "InstanceRoleFaciatoolBF15D06F",
@@ -2881,6 +3120,36 @@ exports[`The FaciaTool stack matches the PROD snapshot 1`] = `
       "Type": "AWS::CertificateManager::Certificate",
       "UpdateReplacePolicy": "Retain",
     },
+    "CloudFrontOriginSecret977AA171": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "Description": "CloudFront origin verification for facia-tool PROD",
+        "GenerateSecretString": {
+          "ExcludePunctuation": true,
+          "PasswordLength": 64,
+        },
+        "Tags": [
+          {
+            "Key": "gu:cdk:version",
+            "Value": "TEST",
+          },
+          {
+            "Key": "gu:repo",
+            "Value": "guardian/facia-tool",
+          },
+          {
+            "Key": "Stack",
+            "Value": "cms-fronts",
+          },
+          {
+            "Key": "Stage",
+            "Value": "PROD",
+          },
+        ],
+      },
+      "Type": "AWS::SecretsManager::Secret",
+      "UpdateReplacePolicy": "Retain",
+    },
     "CloudwatchPolicyFEF3FFD1": {
       "Properties": {
         "PolicyDocument": {
@@ -3158,6 +3427,23 @@ exports[`The FaciaTool stack matches the PROD snapshot 1`] = `
                 ],
               },
               "Id": "facia-tool",
+              "OriginCustomHeaders": [
+                {
+                  "HeaderName": "X-Gu-Facia-Origin-Verify",
+                  "HeaderValue": {
+                    "Fn::Join": [
+                      "",
+                      [
+                        "{{resolve:secretsmanager:",
+                        {
+                          "Ref": "CloudFrontOriginSecret977AA171",
+                        },
+                        ":SecretString:::}}",
+                      ],
+                    ],
+                  },
+                },
+              ],
             },
           ],
           "PriceClass": "PriceClass_All",
@@ -3657,6 +3943,67 @@ exports[`The FaciaTool stack matches the PROD snapshot 1`] = `
         "SslPolicy": "ELBSecurityPolicy-TLS13-1-2-2021-06",
       },
       "Type": "AWS::ElasticLoadBalancingV2::Listener",
+    },
+    "ListenerFaciatoolCloudFrontOriginRule790BD8C4": {
+      "Properties": {
+        "Actions": [
+          {
+            "TargetGroupArn": {
+              "Ref": "TargetGroupFaciatool7B903AE5",
+            },
+            "Type": "forward",
+          },
+        ],
+        "Conditions": [
+          {
+            "Field": "http-header",
+            "HttpHeaderConfig": {
+              "HttpHeaderName": "X-Gu-Facia-Origin-Verify",
+              "Values": [
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "{{resolve:secretsmanager:",
+                      {
+                        "Ref": "CloudFrontOriginSecret977AA171",
+                      },
+                      ":SecretString:::}}",
+                    ],
+                  ],
+                },
+              ],
+            },
+          },
+        ],
+        "ListenerArn": {
+          "Ref": "ListenerFaciatool63715AFF",
+        },
+        "Priority": 1,
+        "Tags": [
+          {
+            "Key": "App",
+            "Value": "facia-tool",
+          },
+          {
+            "Key": "gu:cdk:version",
+            "Value": "TEST",
+          },
+          {
+            "Key": "gu:repo",
+            "Value": "guardian/facia-tool",
+          },
+          {
+            "Key": "Stack",
+            "Value": "cms-fronts",
+          },
+          {
+            "Key": "Stage",
+            "Value": "PROD",
+          },
+        ],
+      },
+      "Type": "AWS::ElasticLoadBalancingV2::ListenerRule",
     },
     "LoadBalancerFaciatool65BDBE55": {
       "Properties": {
@@ -4615,22 +4962,6 @@ exports[`The FaciaTool stack matches the PROD snapshot 1`] = `
         ],
       },
       "Type": "AWS::IAM::Policy",
-    },
-    "WafLoadBalancerArnD024167F": {
-      "Properties": {
-        "Name": "/infosec/waf/services/PROD/facia-tool-alb-arn",
-        "Tags": {
-          "Stack": "cms-fronts",
-          "Stage": "PROD",
-          "gu:cdk:version": "TEST",
-          "gu:repo": "guardian/facia-tool",
-        },
-        "Type": "String",
-        "Value": {
-          "Ref": "LoadBalancerFaciatool65BDBE55",
-        },
-      },
-      "Type": "AWS::SSM::Parameter",
     },
     "cmsfrontsPRODfaciatool6792D81A": {
       "DependsOn": [

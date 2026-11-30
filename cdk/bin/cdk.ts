@@ -56,6 +56,9 @@ const editionsProd = new FaciaEditions(app, 'FaciaEditions-euwest-1-PROD', {
 	multiAz: true,
 });
 
+// AWS-managed CloudFront origin-facing IPv4 prefix list in eu-west-1.
+const cloudFrontOriginPrefixListId = 'pl-4fa04526';
+
 new FaciaTool(app, 'FaciaTool-euwest-1-CODE', {
 	stack: 'cms-fronts',
 	stage: 'CODE',
@@ -65,6 +68,7 @@ new FaciaTool(app, 'FaciaTool-euwest-1-CODE', {
 	authDomain: 'code.dev-gutools.co.uk',
 	frontPressedTable: 'front-pressed-lambda-CODE-DynamoDBTable-1CY26GZDUP0OU',
 	databaseSecurityGroupId: editionsCode.databaseSecurityGroupId,
+	cloudFrontOriginPrefixListId,
 	instanceType: 't4g.small',
 	minimumInstances: 1,
 	maximumInstances: 2,
@@ -78,6 +82,7 @@ new FaciaTool(app, 'FaciaTool-euwest-1-PROD', {
 	authDomain: 'gutools.co.uk',
 	frontPressedTable: 'front-pressed-lambda-PROD-DynamoDBTable-M03VC0RYBQ1W',
 	databaseSecurityGroupId: editionsProd.databaseSecurityGroupId,
+	cloudFrontOriginPrefixListId,
 	instanceType: 't4g.medium',
 	minimumInstances: 3,
 	maximumInstances: 6,
