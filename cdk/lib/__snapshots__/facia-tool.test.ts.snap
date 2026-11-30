@@ -320,6 +320,36 @@ exports[`The FaciaTool stack matches the CODE snapshot 1`] = `
       "Type": "AWS::CertificateManager::Certificate",
       "UpdateReplacePolicy": "Retain",
     },
+    "CloudFrontOriginSecret977AA171": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "Description": "CloudFront origin verification for facia-tool CODE",
+        "GenerateSecretString": {
+          "ExcludePunctuation": true,
+          "PasswordLength": 64,
+        },
+        "Tags": [
+          {
+            "Key": "gu:cdk:version",
+            "Value": "TEST",
+          },
+          {
+            "Key": "gu:repo",
+            "Value": "guardian/facia-tool",
+          },
+          {
+            "Key": "Stack",
+            "Value": "cms-fronts",
+          },
+          {
+            "Key": "Stage",
+            "Value": "CODE",
+          },
+        ],
+      },
+      "Type": "AWS::SecretsManager::Secret",
+      "UpdateReplacePolicy": "Retain",
+    },
     "CloudwatchPolicyFEF3FFD1": {
       "Properties": {
         "PolicyDocument": {
@@ -618,6 +648,23 @@ exports[`The FaciaTool stack matches the CODE snapshot 1`] = `
                 ],
               },
               "Id": "facia-tool",
+              "OriginCustomHeaders": [
+                {
+                  "HeaderName": "X-Gu-Facia-Origin-Verify",
+                  "HeaderValue": {
+                    "Fn::Join": [
+                      "",
+                      [
+                        "{{resolve:secretsmanager:",
+                        {
+                          "Ref": "CloudFrontOriginSecret977AA171",
+                        },
+                        ":SecretString:::}}",
+                      ],
+                    ],
+                  },
+                },
+              ],
             },
           ],
           "PriceClass": "PriceClass_All",
@@ -1141,6 +1188,67 @@ exports[`The FaciaTool stack matches the CODE snapshot 1`] = `
         "SslPolicy": "ELBSecurityPolicy-TLS13-1-2-2021-06",
       },
       "Type": "AWS::ElasticLoadBalancingV2::Listener",
+    },
+    "ListenerFaciatoolCloudFrontOriginRule790BD8C4": {
+      "Properties": {
+        "Actions": [
+          {
+            "TargetGroupArn": {
+              "Ref": "TargetGroupFaciatool7B903AE5",
+            },
+            "Type": "forward",
+          },
+        ],
+        "Conditions": [
+          {
+            "Field": "http-header",
+            "HttpHeaderConfig": {
+              "HttpHeaderName": "X-Gu-Facia-Origin-Verify",
+              "Values": [
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "{{resolve:secretsmanager:",
+                      {
+                        "Ref": "CloudFrontOriginSecret977AA171",
+                      },
+                      ":SecretString:::}}",
+                    ],
+                  ],
+                },
+              ],
+            },
+          },
+        ],
+        "ListenerArn": {
+          "Ref": "ListenerFaciatool63715AFF",
+        },
+        "Priority": 1,
+        "Tags": [
+          {
+            "Key": "App",
+            "Value": "facia-tool",
+          },
+          {
+            "Key": "gu:cdk:version",
+            "Value": "TEST",
+          },
+          {
+            "Key": "gu:repo",
+            "Value": "guardian/facia-tool",
+          },
+          {
+            "Key": "Stack",
+            "Value": "cms-fronts",
+          },
+          {
+            "Key": "Stage",
+            "Value": "CODE",
+          },
+        ],
+      },
+      "Type": "AWS::ElasticLoadBalancingV2::ListenerRule",
     },
     "LoadBalancerFaciatool65BDBE55": {
       "Properties": {
@@ -3013,6 +3121,36 @@ exports[`The FaciaTool stack matches the PROD snapshot 1`] = `
       "Type": "AWS::CertificateManager::Certificate",
       "UpdateReplacePolicy": "Retain",
     },
+    "CloudFrontOriginSecret977AA171": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "Description": "CloudFront origin verification for facia-tool PROD",
+        "GenerateSecretString": {
+          "ExcludePunctuation": true,
+          "PasswordLength": 64,
+        },
+        "Tags": [
+          {
+            "Key": "gu:cdk:version",
+            "Value": "TEST",
+          },
+          {
+            "Key": "gu:repo",
+            "Value": "guardian/facia-tool",
+          },
+          {
+            "Key": "Stack",
+            "Value": "cms-fronts",
+          },
+          {
+            "Key": "Stage",
+            "Value": "PROD",
+          },
+        ],
+      },
+      "Type": "AWS::SecretsManager::Secret",
+      "UpdateReplacePolicy": "Retain",
+    },
     "CloudwatchPolicyFEF3FFD1": {
       "Properties": {
         "PolicyDocument": {
@@ -3311,6 +3449,23 @@ exports[`The FaciaTool stack matches the PROD snapshot 1`] = `
                 ],
               },
               "Id": "facia-tool",
+              "OriginCustomHeaders": [
+                {
+                  "HeaderName": "X-Gu-Facia-Origin-Verify",
+                  "HeaderValue": {
+                    "Fn::Join": [
+                      "",
+                      [
+                        "{{resolve:secretsmanager:",
+                        {
+                          "Ref": "CloudFrontOriginSecret977AA171",
+                        },
+                        ":SecretString:::}}",
+                      ],
+                    ],
+                  },
+                },
+              ],
             },
           ],
           "PriceClass": "PriceClass_All",
@@ -3831,6 +3986,67 @@ exports[`The FaciaTool stack matches the PROD snapshot 1`] = `
         "SslPolicy": "ELBSecurityPolicy-TLS13-1-2-2021-06",
       },
       "Type": "AWS::ElasticLoadBalancingV2::Listener",
+    },
+    "ListenerFaciatoolCloudFrontOriginRule790BD8C4": {
+      "Properties": {
+        "Actions": [
+          {
+            "TargetGroupArn": {
+              "Ref": "TargetGroupFaciatool7B903AE5",
+            },
+            "Type": "forward",
+          },
+        ],
+        "Conditions": [
+          {
+            "Field": "http-header",
+            "HttpHeaderConfig": {
+              "HttpHeaderName": "X-Gu-Facia-Origin-Verify",
+              "Values": [
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "{{resolve:secretsmanager:",
+                      {
+                        "Ref": "CloudFrontOriginSecret977AA171",
+                      },
+                      ":SecretString:::}}",
+                    ],
+                  ],
+                },
+              ],
+            },
+          },
+        ],
+        "ListenerArn": {
+          "Ref": "ListenerFaciatool63715AFF",
+        },
+        "Priority": 1,
+        "Tags": [
+          {
+            "Key": "App",
+            "Value": "facia-tool",
+          },
+          {
+            "Key": "gu:cdk:version",
+            "Value": "TEST",
+          },
+          {
+            "Key": "gu:repo",
+            "Value": "guardian/facia-tool",
+          },
+          {
+            "Key": "Stack",
+            "Value": "cms-fronts",
+          },
+          {
+            "Key": "Stage",
+            "Value": "PROD",
+          },
+        ],
+      },
+      "Type": "AWS::ElasticLoadBalancingV2::ListenerRule",
     },
     "LoadBalancerFaciatool65BDBE55": {
       "Properties": {

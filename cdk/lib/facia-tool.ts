@@ -10,7 +10,7 @@ import { GuCname } from '@guardian/cdk/lib/constructs/dns';
 import { GuSecurityGroup, GuVpc, SubnetType } from '@guardian/cdk/lib/constructs/ec2';
 import { GuAllowPolicy, GuPolicy } from '@guardian/cdk/lib/constructs/iam';
 import type { App, CfnParameterProps } from 'aws-cdk-lib';
-import { Aws, CfnOutput, CfnParameter, Duration, Tags } from 'aws-cdk-lib';
+import { Aws, CfnOutput, CfnParameter, Duration, RemovalPolicy, Tags } from 'aws-cdk-lib';
 import { Certificate } from 'aws-cdk-lib/aws-certificatemanager';
 import {
 	AllowedMethods,
@@ -34,6 +34,9 @@ import {
 	SecurityGroup,
 	UserData,
 } from 'aws-cdk-lib/aws-ec2';
+import { ListenerAction, ListenerCondition } from 'aws-cdk-lib/aws-elasticloadbalancingv2';
+// Second PR: uncomment together with the listener default action below.
+// import type { CfnListener } from 'aws-cdk-lib/aws-elasticloadbalancingv2';
 import {
 	AccountPrincipal,
 	CompositePrincipal,
@@ -43,10 +46,12 @@ import {
 	PolicyStatement,
 	Role,
 } from 'aws-cdk-lib/aws-iam';
+import { Secret } from 'aws-cdk-lib/aws-secretsmanager';
 import { CfnTopicPolicy, Topic } from 'aws-cdk-lib/aws-sns';
 
 const app = 'facia-tool';
 const applicationPort = 9000;
+const originHeaderName = 'X-Gu-Facia-Origin-Verify';
 
 /** Owned by the frontend account; granted to us by its own trust policy, so the name is fixed. */
 const frontendRoleArn = `arn:aws:iam::${GuardianAwsAccounts.Frontend}:role/CmsFrontsRole-FaciaToolRole-1U44IWRZDIWAX`;
@@ -152,10 +157,35 @@ export class FaciaTool extends GuStack {
 			}),
 		});
 
+		const originSecret = new Secret(this, 'CloudFrontOriginSecret', {
+			description: `CloudFront origin verification for facia-tool ${this.stage}`,
+			generateSecretString: {
+				passwordLength: 64,
+				excludePunctuation: true,
+			},
+			removalPolicy: RemovalPolicy.RETAIN,
+		});
+		const originHeaderValue = originSecret.secretValue.unsafeUnwrap();
+
+		// Install the matching rule before enforcing it, so the second deployment cannot
+		// switch the default action before the forwarding rule exists.
+		ec2App.listener.addAction('CloudFrontOrigin', {
+			priority: 1,
+			conditions: [ListenerCondition.httpHeader(originHeaderName, [originHeaderValue])],
+			action: ListenerAction.forward([ec2App.targetGroup]),
+		});
+
+		// Second PR: uncomment only after this header has propagated to CloudFront in
+		// the target stage and the matching listener rule has been verified. Update
+		// the default-action assertion and snapshots in facia-tool.test.ts as well.
+		// const listener = ec2App.listener.node.defaultChild as CfnListener;
+		// listener.defaultActions = [{ type: 'fixed-response', fixedResponseConfig: { statusCode: '403', contentType: 'text/plain', messageBody: 'Access denied' } }];
+
 		this.cloudFront({
 			parameter,
 			domainName: props.domainName,
 			originDomainName: ec2App.loadBalancer.loadBalancerDnsName,
+			originHeaderValue,
 		});
 
 		const databaseSecurityGroup = SecurityGroup.fromSecurityGroupId(
@@ -292,10 +322,12 @@ export class FaciaTool extends GuStack {
 		parameter,
 		domainName,
 		originDomainName,
+		originHeaderValue,
 	}: {
 		parameter: (name: string) => string;
 		domainName: string;
 		originDomainName: string;
+		originHeaderValue: string;
 	}): void {
 		const certificateArn = parameter('CloudFrontCertificateArn');
 
@@ -320,6 +352,7 @@ export class FaciaTool extends GuStack {
 					originId: app,
 					protocolPolicy: OriginProtocolPolicy.HTTPS_ONLY,
 					httpsPort: 443,
+					customHeaders: { [originHeaderName]: originHeaderValue },
 				}),
 				allowedMethods: AllowedMethods.ALLOW_ALL,
 				cachedMethods: CachedMethods.CACHE_GET_HEAD,

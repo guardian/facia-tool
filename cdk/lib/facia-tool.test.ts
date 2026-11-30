@@ -47,6 +47,52 @@ const expectCloudFrontOnlyAlbIngress = (template: Template) => {
 	});
 };
 
+const expectOriginHeaderPreparation = (template: Template) => {
+	template.resourceCountIs('AWS::SecretsManager::Secret', 1);
+	template.hasResourceProperties('AWS::SecretsManager::Secret', {
+		GenerateSecretString: {
+			ExcludePunctuation: true,
+			PasswordLength: 64,
+		},
+	});
+	const secretReference = {
+		'Fn::Join': [
+			'',
+			[
+				'{{resolve:secretsmanager:',
+				{ Ref: 'CloudFrontOriginSecret977AA171' },
+				':SecretString:::}}',
+			],
+		],
+	};
+	template.hasResourceProperties('AWS::CloudFront::Distribution', {
+		DistributionConfig: {
+			Origins: Match.arrayWith([
+				Match.objectLike({
+					OriginCustomHeaders: [
+						{ HeaderName: 'X-Gu-Facia-Origin-Verify', HeaderValue: secretReference },
+					],
+				}),
+			]),
+		},
+	});
+	template.hasResourceProperties('AWS::ElasticLoadBalancingV2::ListenerRule', {
+		Conditions: [
+			{
+				Field: 'http-header',
+				HttpHeaderConfig: {
+					HttpHeaderName: 'X-Gu-Facia-Origin-Verify',
+					Values: [secretReference],
+				},
+			},
+		],
+		Actions: [{ Type: 'forward', TargetGroupArn: { Ref: 'TargetGroupFaciatool7B903AE5' } }],
+	});
+	template.hasResourceProperties('AWS::ElasticLoadBalancingV2::Listener', {
+		DefaultActions: [{ Type: 'forward', TargetGroupArn: { Ref: 'TargetGroupFaciatool7B903AE5' } }],
+	});
+};
+
 describe('The FaciaTool stack', () => {
 	it('matches the CODE snapshot', () => {
 		const app = new App();
@@ -72,6 +118,7 @@ describe('The FaciaTool stack', () => {
 		});
 		const template = Template.fromStack(stack);
 		expectCloudFrontOnlyAlbIngress(template);
+		expectOriginHeaderPreparation(template);
 		expect(template.findResources('AWS::SSM::Parameter', {
 			Properties: { Name: '/infosec/waf/services/CODE/facia-tool-alb-arn' },
 		})).toEqual({});
@@ -115,6 +162,7 @@ describe('The FaciaTool stack', () => {
 		});
 		const template = Template.fromStack(stack);
 		expectCloudFrontOnlyAlbIngress(template);
+		expectOriginHeaderPreparation(template);
 		expect(template.findResources('AWS::SSM::Parameter', {
 			Properties: { Name: '/infosec/waf/services/PROD/facia-tool-alb-arn' },
 		})).toEqual({});
