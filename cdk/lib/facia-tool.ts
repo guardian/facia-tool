@@ -43,6 +43,7 @@ import {
 	Role,
 } from 'aws-cdk-lib/aws-iam';
 import { CfnTopicPolicy, Topic } from 'aws-cdk-lib/aws-sns';
+import { StringParameter } from 'aws-cdk-lib/aws-ssm';
 
 const app = 'facia-tool';
 const applicationPort = 9000;
@@ -146,6 +147,10 @@ export class FaciaTool extends GuStack {
 			}),
 		});
 
+		new StringParameter(this, 'WafLoadBalancerArn', {
+			parameterName: `/infosec/waf/services/${this.stage}/${app}-alb-arn`,
+			stringValue: ec2App.loadBalancer.loadBalancerArn,
+		});
 		this.cloudFront({
 			parameter,
 			domainName: props.domainName,
@@ -203,6 +208,17 @@ export class FaciaTool extends GuStack {
 	}
 
 	/**
+	 * Scopes `kms:Decrypt` to decryption performed on our behalf by Parameter Store. The only
+	 * thing we decrypt is the SecureString holding the database password, and it uses the
+	 * AWS-managed `aws/ssm` key, which has no stable ARN to name in a `Resource` element.
+	 */
+	private get viaSsmOrSqs(): Record<string, Record<string, string[]>> {
+		return {
+			StringEquals: { 'kms:ViaService': [`ssm.${this.region}.amazonaws.com`, `sqs.${this.region}.amazonaws.com`] },
+		};
+	}
+
+	/**
 	 * Parameters inherited from the YAML template this stack replaced. Riff-Raff carries the
 	 * previous value over for the ones without a default, so they keep the values they already have.
 	 */
@@ -241,6 +257,15 @@ export class FaciaTool extends GuStack {
 			},
 		];
 
+		if (this.stage === 'CODE') {
+			definitions.push({
+				name: 'CloudFrontWebAclArn',
+				type: 'AWS::SSM::Parameter::Value<String>',
+				description: 'SSM parameter containing the CloudFront WebACL ARN',
+				default: '/CODE/cms-fronts/faciaWebAclArn',
+			});
+		}
+
 		const parameters = new Map<string, CfnParameter>(
 			definitions.map(({ name, ...props }) => {
 				const parameter = new CfnParameter(this, name, props);
@@ -274,6 +299,8 @@ export class FaciaTool extends GuStack {
 		const certificateArn = parameter('CloudFrontCertificateArn');
 
 		const distribution = new Distribution(this, 'FaciaCloudfront', {
+			webAclId:
+				this.stage === 'CODE' ? parameter('CloudFrontWebAclArn') : undefined,
 			domainNames: [domainName],
 			certificate: Certificate.fromCertificateArn(
 				this,
@@ -324,17 +351,6 @@ export class FaciaTool extends GuStack {
 			resource: bucketName,
 			resourceName: key,
 		});
-	}
-
-	/**
-	 * Scopes `kms:Decrypt` to decryption performed on our behalf by Parameter Store. The only
-	 * thing we decrypt is the SecureString holding the database password, and it uses the
-	 * AWS-managed `aws/ssm` key, which has no stable ARN to name in a `Resource` element.
-	 */
-	private get viaSsmOnly(): Record<string, Record<string, string>> {
-		return {
-			StringEquals: { 'kms:ViaService': `ssm.${this.region}.amazonaws.com` },
-		};
 	}
 
 	private dynamoTableArn(tableName: string): string {
@@ -589,7 +605,7 @@ EOF`,
 					effect: Effect.ALLOW,
 					actions: ['kms:Decrypt'],
 					resources: ['*'],
-					conditions: this.viaSsmOnly,
+					conditions: this.viaSsmOrSqs,
 				}),
 			],
 

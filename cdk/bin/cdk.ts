@@ -3,9 +3,21 @@ import { GuRoot } from '@guardian/cdk/lib/constructs/root';
 import { FaciaEditions } from '../lib/facia-editions';
 import { FaciaTool } from '../lib/facia-tool';
 import { FaciaToolCertificate } from '../lib/facia-tool-certificate';
+import { FaciaToolCloudFrontWaf } from '../lib/facia-tool-cloudfront-waf';
 
 const app = new GuRoot();
 
+new FaciaToolCloudFrontWaf(
+	app,
+	'FaciaToolCloudFrontWaf-useast-1-CODE',
+	{
+		stack: 'cms-fronts',
+		stage: 'CODE',
+		env: { region: 'us-east-1' },
+		cloudFormationStackName: 'cms-fronts-CODE-facia-tool-cloudfront-waf',
+		riffRaffProjectName: 'facia-tool-cloudfront-waf',
+	},
+);
 // us-east-1, because CloudFront viewer certificates must be. Deployed separately from the
 // service — see certificates-riff-raff.yaml.
 new FaciaToolCertificate(app, 'FaciaToolCertificate-useast-1-CODE', {

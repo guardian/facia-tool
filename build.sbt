@@ -51,7 +51,7 @@ TwirlKeys.templateImports ++= Seq(
 routesImport += "model.editions._"
 
 val capiModelsVersion = "53.0.0"
-val capiClientVersion = "51.0.0"
+val capiClientVersion = "52.0.0"
 val json4sVersion = "4.0.3"
 val circeVersion = "0.14.17"
 val awsSdkVersion = "2.57.5"
@@ -81,7 +81,7 @@ libraryDependencies ++= Seq(
   "com.gu" %% "content-api-client-aws" % "1.0.1",
   "com.gu" %% "content-api-client-default" % capiClientVersion,
   "com.gu" %% "editorial-permissions-client" % "5.0.0",
-  "com.gu" %% "fapi-client-play30" % "47.2.1",
+  "com.gu" %% "fapi-client-play30" % "47.2.5",
   "com.gu" %% "mobile-notifications-api-models" % "4.0.0",
   "com.gu" %% "pan-domain-auth-play_3-0" % "23.0.1",
   "org.scanamo" %% "scanamo" % "1.1.1" exclude ("org.scala-lang.modules", "scala-java8-compat_2.13"),
@@ -93,7 +93,7 @@ libraryDependencies ++= Seq(
   "org.json4s" %% "json4s-jackson" % json4sVersion,
   "org.playframework" %% "play-json-joda" % "3.0.2",
   "ai.x" %% "play-json-extensions" % "0.40.2",
-  "org.postgresql" % "postgresql" % "42.3.9",
+  "org.postgresql" % "postgresql" % "42.7.15",
   "org.scalikejdbc" %% "scalikejdbc" % "4.2.0",
   "org.scalikejdbc" %% "scalikejdbc-config" % "4.2.1",
   "org.scalikejdbc" %% "scalikejdbc-play-initializer" % "3.0.0-scalikejdbc-4.2",
@@ -108,7 +108,7 @@ libraryDependencies ++= Seq(
   "org.scalatest" %% "scalatest" % "3.0.8" % "test",
   "org.mockito" % "mockito-core" % "5.11.0" % Test,
   "software.amazon.awssdk" % "s3" % awsSdkVersion,
-  "com.gu.etag-caching" %% "aws-s3-sdk-v2" % "18.0.0"
+  "com.gu.etag-caching" %% "aws-s3-sdk-v2" % "19.0.2"
 )
 
 excludeDependencies ++= Seq(

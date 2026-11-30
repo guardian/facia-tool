@@ -1,5 +1,5 @@
 import { App } from 'aws-cdk-lib';
-import { Template } from 'aws-cdk-lib/assertions';
+import { Match, Template } from 'aws-cdk-lib/assertions';
 import { FaciaEditions } from './facia-editions';
 import { FaciaTool } from './facia-tool';
 
@@ -26,6 +26,24 @@ describe('The FaciaTool stack', () => {
 			maximumInstances: 2,
 		});
 		const template = Template.fromStack(stack);
+		template.hasResourceProperties('AWS::SSM::Parameter', {
+			Name: '/infosec/waf/services/CODE/facia-tool-alb-arn',
+			Type: 'String',
+			Value: { Ref: 'LoadBalancerFaciatool65BDBE55' },
+		});
+		expect(template.findResources('AWS::SSM::Parameter', {
+			Properties: { Name: '/CODE/cms-fronts/faciaWebAclArn' },
+		})).toEqual({});
+		template.hasParameter('CloudFrontWebAclArn', {
+			Type: 'AWS::SSM::Parameter::Value<String>',
+			Default: '/CODE/cms-fronts/faciaWebAclArn',
+		});
+		template.resourceCountIs('AWS::CloudFront::Distribution', 1);
+		template.hasResourceProperties('AWS::CloudFront::Distribution', {
+			DistributionConfig: {
+				WebACLId: { Ref: 'CloudFrontWebAclArn' },
+			},
+		});
 		expect(template.toJSON()).toMatchSnapshot();
 	});
 
@@ -51,6 +69,28 @@ describe('The FaciaTool stack', () => {
 			maximumInstances: 6,
 		});
 		const template = Template.fromStack(stack);
+		template.hasResourceProperties('AWS::SSM::Parameter', {
+			Name: '/infosec/waf/services/PROD/facia-tool-alb-arn',
+			Type: 'String',
+			Value: { Ref: 'LoadBalancerFaciatool65BDBE55' },
+		});
+		expect(
+			template.findResources('AWS::SSM::Parameter', {
+				Properties: { Name: '/PROD/cms-fronts/faciaWebAclArn' },
+			}),
+		).toEqual({});
+		expect(template.toJSON().Parameters).not.toHaveProperty(
+			'CloudFrontWebAclArn',
+		);
+		expect(template.toJSON().Parameters).not.toHaveProperty(
+			'SsmParameterValuePRODcmsfrontsfaciaWebAclArnC96584B6F00A464EAD1953AFF4B05118Parameter',
+		);
+		template.resourceCountIs('AWS::CloudFront::Distribution', 1);
+		template.hasResourceProperties('AWS::CloudFront::Distribution', {
+			DistributionConfig: {
+				WebACLId: Match.absent(),
+			},
+		});
 		expect(template.toJSON()).toMatchSnapshot();
 	});
 });

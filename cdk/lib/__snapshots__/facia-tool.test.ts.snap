@@ -127,6 +127,11 @@ exports[`The FaciaTool stack matches the CODE snapshot 1`] = `
       "Description": "The ARN of the certificate for the Cloudfront distribution. Must be created in us-east-1.",
       "Type": "AWS::SSM::Parameter::Value<String>",
     },
+    "CloudFrontWebAclArn": {
+      "Default": "/CODE/cms-fronts/faciaWebAclArn",
+      "Description": "SSM parameter containing the CloudFront WebACL ARN",
+      "Type": "AWS::SSM::Parameter::Value<String>",
+    },
     "DistributionBucketName": {
       "Default": "/account/services/artifact.bucket",
       "Description": "SSM parameter containing the S3 bucket name holding distribution artifacts",
@@ -600,6 +605,9 @@ exports[`The FaciaTool stack matches the CODE snapshot 1`] = `
             },
             "MinimumProtocolVersion": "TLSv1.2_2021",
             "SslSupportMethod": "sni-only",
+          },
+          "WebACLId": {
+            "Ref": "CloudFrontWebAclArn",
           },
         },
         "Tags": [
@@ -1313,7 +1321,10 @@ exports[`The FaciaTool stack matches the CODE snapshot 1`] = `
               "Action": "kms:Decrypt",
               "Condition": {
                 "StringEquals": {
-                  "kms:ViaService": "ssm.eu-west-1.amazonaws.com",
+                  "kms:ViaService": [
+                    "ssm.eu-west-1.amazonaws.com",
+                    "sqs.eu-west-1.amazonaws.com",
+                  ],
                 },
               },
               "Effect": "Allow",
@@ -1562,7 +1573,10 @@ exports[`The FaciaTool stack matches the CODE snapshot 1`] = `
               "Action": "kms:Decrypt",
               "Condition": {
                 "StringEquals": {
-                  "kms:ViaService": "ssm.eu-west-1.amazonaws.com",
+                  "kms:ViaService": [
+                    "ssm.eu-west-1.amazonaws.com",
+                    "sqs.eu-west-1.amazonaws.com",
+                  ],
                 },
               },
               "Effect": "Allow",
@@ -2353,6 +2367,22 @@ exports[`The FaciaTool stack matches the CODE snapshot 1`] = `
         ],
       },
       "Type": "AWS::IAM::Policy",
+    },
+    "WafLoadBalancerArnD024167F": {
+      "Properties": {
+        "Name": "/infosec/waf/services/CODE/facia-tool-alb-arn",
+        "Tags": {
+          "Stack": "cms-fronts",
+          "Stage": "CODE",
+          "gu:cdk:version": "TEST",
+          "gu:repo": "guardian/facia-tool",
+        },
+        "Type": "String",
+        "Value": {
+          "Ref": "LoadBalancerFaciatool65BDBE55",
+        },
+      },
+      "Type": "AWS::SSM::Parameter",
     },
     "cmsfrontsCODEfaciatoolB7C60B51": {
       "DependsOn": [
@@ -3850,7 +3880,10 @@ exports[`The FaciaTool stack matches the PROD snapshot 1`] = `
               "Action": "kms:Decrypt",
               "Condition": {
                 "StringEquals": {
-                  "kms:ViaService": "ssm.eu-west-1.amazonaws.com",
+                  "kms:ViaService": [
+                    "ssm.eu-west-1.amazonaws.com",
+                    "sqs.eu-west-1.amazonaws.com",
+                  ],
                 },
               },
               "Effect": "Allow",
@@ -4582,6 +4615,22 @@ exports[`The FaciaTool stack matches the PROD snapshot 1`] = `
         ],
       },
       "Type": "AWS::IAM::Policy",
+    },
+    "WafLoadBalancerArnD024167F": {
+      "Properties": {
+        "Name": "/infosec/waf/services/PROD/facia-tool-alb-arn",
+        "Tags": {
+          "Stack": "cms-fronts",
+          "Stage": "PROD",
+          "gu:cdk:version": "TEST",
+          "gu:repo": "guardian/facia-tool",
+        },
+        "Type": "String",
+        "Value": {
+          "Ref": "LoadBalancerFaciatool65BDBE55",
+        },
+      },
+      "Type": "AWS::SSM::Parameter",
     },
     "cmsfrontsPRODfaciatool6792D81A": {
       "DependsOn": [
