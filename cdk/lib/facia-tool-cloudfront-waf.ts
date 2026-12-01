@@ -145,6 +145,7 @@ export class FaciaToolCloudFrontWaf extends GuStack {
 					4,
 					{ count: {} },
 					[
+						// Keep the AWS 8 KiB rule in COUNT permanently; collection saves exceed it.
 						'SizeRestrictions_BODY',
 						'SizeRestrictions_QUERYSTRING',
 						'CrossSiteScripting_BODY',
@@ -192,6 +193,27 @@ export class FaciaToolCloudFrontWaf extends GuStack {
 					'unix-rule-set',
 					'awswaf:managed:aws:posix-os:',
 				),
+				{
+					name: 'BodySizeOver16KiB',
+					priority: 15,
+					action: { count: {} },
+					statement: {
+						sizeConstraintStatement: {
+							comparisonOperator: 'GT',
+							size: 16384,
+							fieldToMatch: {
+								// Bodies beyond the inspection limit must still count as matches.
+								body: { oversizeHandling: 'MATCH' },
+							},
+							textTransformations: [{ priority: 0, type: 'NONE' }],
+						},
+					},
+					visibilityConfig: {
+						cloudWatchMetricsEnabled: true,
+						metricName: 'BodySizeOver16KiB',
+						sampledRequestsEnabled: false,
+					},
+				},
 			],
 		});
 
