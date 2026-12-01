@@ -20,10 +20,7 @@ import EditModeVisibility from 'components/util/EditModeVisibility';
 import { createSelectCollectionIdsWithOpenForms } from 'bundles/frontsUI';
 import { css } from 'styled-components';
 import { ConicalFlaskIcon } from 'components/icons/Icons';
-import {
-	hasActiveAbTestOnCard,
-	isHeadlineAbTestingEnabledOnFront,
-} from '../../util/abTests';
+import { hasActiveAbTestOnCard } from '../../util/abTests';
 
 interface FrontCollectionOverviewContainerProps {
 	frontId: string;
@@ -142,8 +139,6 @@ const CollectionOverview = ({
 	hasOpenForms,
 	liveAndDraftCards,
 }: FrontCollectionOverviewProps) => {
-	const isAbTestingEnabledOnFront = isHeadlineAbTestingEnabledOnFront(frontId);
-
 	return collection ? (
 		<Container
 			onClick={(e: React.MouseEvent) => {
@@ -200,9 +195,7 @@ const CollectionOverview = ({
 							</StatusWarning>
 						</EditModeVisibility>
 					) : null)}
-				{liveAndDraftCards.some(
-					(card) => hasActiveAbTestOnCard(card) && isAbTestingEnabledOnFront,
-				) && (
+				{liveAndDraftCards.some((card) => hasActiveAbTestOnCard(card)) && (
 					<EditModeVisibility visibleMode="fronts">
 						<TestIndicator priority="primary" size="s" title="Active tests">
 							<ConicalFlaskIcon size={'xxs'} fill={'white'} />

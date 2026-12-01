@@ -60,10 +60,7 @@ import {
 	IntendedAudienceSignifierProps,
 } from '@guardian/stand/IntendedAudienceSignifier';
 import { Badge } from '@guardian/stand/Badge';
-import {
-	AbTestHeadlineErrorType,
-	isHeadlineAbTestingEnabledOnFront,
-} from '../../../util/abTests';
+import { AbTestHeadlineErrorType } from '../../../util/abTests';
 
 type ABStatusMessage =
 	| 'Test in progress'
@@ -411,12 +408,8 @@ const articleBodyDefault = React.memo(
 			frontId,
 		);
 
-		const isAbTestingEnabledOnFront =
-			isHeadlineAbTestingEnabledOnFront(frontId);
 		const isLiveBlog = type === 'liveblog';
-		const isClipboard = frontId === clipboardId;
-		const shouldShowAbTestStatus =
-			!!abTestStatus && (isAbTestingEnabledOnFront || isClipboard);
+		const shouldShowAbTestStatus = !!abTestStatus;
 		const shouldShowHeadlineUpdateIndicator =
 			isHeadlineUpdateIndicatorEnabled && hasCapiHeadlineChanged && !isLiveBlog;
 		return (

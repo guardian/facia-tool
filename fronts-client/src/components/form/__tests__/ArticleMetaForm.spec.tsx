@@ -480,52 +480,6 @@ describe('ArticleMetaForm - mini nav', () => {
 });
 
 describe('ArticleMetaForm - headline AB testing', () => {
-	it.each(['uk', 'international'])(
-		'hides headline testing controls on %s',
-		(frontId) => {
-			const { queryByTestId, getByTestId } = renderForm(
-				initialState,
-				jest.fn(),
-				frontId,
-			);
-
-			expect(queryByTestId('edit-form-ab-test-toggle')).toBeNull();
-			expect(queryByTestId('edit-form-headline-a-field')).toBeNull();
-			expect(queryByTestId('edit-form-headline-b-field')).toBeNull();
-			expect(getByTestId('edit-form-headline-field')).toBeTruthy();
-		},
-	);
-
-	it.each(['us', 'au'])(
-		'copies the card headline into headlineA when the AB test toggle is switched on for %s',
-		(frontId) => {
-			const { store, getByTestId } = renderForm(
-				initialState,
-				jest.fn(),
-				frontId,
-			);
-
-			const abTestToggle = getByTestId(
-				'edit-form-ab-test-toggle',
-			) as HTMLInputElement;
-			expect(abTestToggle.checked).toBe(false);
-			// headlineA is an empty string by default, we transform it to undefined later using getStringField
-			expect(store.getState().form[cardId]?.values?.headlineA).toBe('');
-
-			fireEvent.click(abTestToggle);
-
-			expect(abTestToggle.checked).toBe(true);
-			expect(store.getState().form[cardId]?.values?.headlineA).toBe(
-				'Bill Shorten',
-			);
-
-			const headlineAField = getByTestId(
-				'edit-form-headline-a-field',
-			) as HTMLTextAreaElement;
-			expect(headlineAField.value).toBe('Bill Shorten');
-		},
-	);
-
 	it('disables the Headline A & Headline B input when the card has an active launched test', () => {
 		const launchedTest = makeTest({
 			variantMeta,
