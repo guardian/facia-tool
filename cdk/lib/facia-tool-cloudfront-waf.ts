@@ -197,7 +197,7 @@ export class FaciaToolCloudFrontWaf extends GuStack {
 							comparisonOperator: 'GT',
 							size: 16384,
 							fieldToMatch: {
-								// Bodies beyond the inspection limit must still count as matches.
+								// WAF only inspects the first 16 KiB. MATCH counts larger bodies;
 								body: { oversizeHandling: 'MATCH' },
 							},
 							textTransformations: [{ priority: 0, type: 'NONE' }],
