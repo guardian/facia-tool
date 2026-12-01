@@ -301,3 +301,4 @@ jobs:
                   contentDirectories: |
                       cfn-facia-tool-cloudfront-waf:
                         - cdk/cdk.out/FaciaToolCloudFrontWaf-useast-1-CODE.template.json
+                        - cdk/cdk.out/FaciaToolCloudFrontWaf-useast-1-PROD.template.json

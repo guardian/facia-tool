@@ -290,14 +290,12 @@ export class FaciaTool extends GuStack {
 			},
 		];
 
-		if (this.stage === 'CODE') {
-			definitions.push({
-				name: 'CloudFrontWebAclArn',
-				type: 'AWS::SSM::Parameter::Value<String>',
-				description: 'SSM parameter containing the CloudFront WebACL ARN',
-				default: '/CODE/cms-fronts/faciaWebAclArn',
-			});
-		}
+		definitions.push({
+			name: 'CloudFrontWebAclArn',
+			type: 'AWS::SSM::Parameter::Value<String>',
+			description: 'SSM parameter containing the CloudFront WebACL ARN',
+			default: `/${this.stage}/cms-fronts/faciaWebAclArn`,
+		});
 
 		const parameters = new Map<string, CfnParameter>(
 			definitions.map(({ name, ...props }) => {
@@ -334,8 +332,7 @@ export class FaciaTool extends GuStack {
 		const certificateArn = parameter('CloudFrontCertificateArn');
 
 		const distribution = new Distribution(this, 'FaciaCloudfront', {
-			webAclId:
-				this.stage === 'CODE' ? parameter('CloudFrontWebAclArn') : undefined,
+			webAclId: parameter('CloudFrontWebAclArn'),
 			domainNames: [domainName],
 			certificate: Certificate.fromCertificateArn(
 				this,

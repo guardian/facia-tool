@@ -2,6 +2,7 @@ stacks: [cms-fronts]
 regions: [us-east-1]
 allowedStages:
   - CODE
+  - PROD
 
 deployments:
   cfn-facia-tool-cloudfront-waf:
@@ -10,3 +11,4 @@ deployments:
     parameters:
       templateStagePaths:
         CODE: FaciaToolCloudFrontWaf-useast-1-CODE.template.json
+        PROD: FaciaToolCloudFrontWaf-useast-1-PROD.template.json

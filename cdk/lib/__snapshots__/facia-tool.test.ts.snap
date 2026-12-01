@@ -2933,6 +2933,11 @@ exports[`The FaciaTool stack matches the PROD snapshot 1`] = `
       "Description": "The ARN of the certificate for the Cloudfront distribution. Must be created in us-east-1.",
       "Type": "AWS::SSM::Parameter::Value<String>",
     },
+    "CloudFrontWebAclArn": {
+      "Default": "/PROD/cms-fronts/faciaWebAclArn",
+      "Description": "SSM parameter containing the CloudFront WebACL ARN",
+      "Type": "AWS::SSM::Parameter::Value<String>",
+    },
     "DistributionBucketName": {
       "Default": "/account/services/artifact.bucket",
       "Description": "SSM parameter containing the S3 bucket name holding distribution artifacts",
@@ -3453,6 +3458,9 @@ exports[`The FaciaTool stack matches the PROD snapshot 1`] = `
             },
             "MinimumProtocolVersion": "TLSv1.2_2021",
             "SslSupportMethod": "sni-only",
+          },
+          "WebACLId": {
+            "Ref": "CloudFrontWebAclArn",
           },
         },
         "Tags": [
