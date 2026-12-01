@@ -170,16 +170,14 @@ describe('The FaciaTool stack', () => {
 				Properties: { Name: '/PROD/cms-fronts/faciaWebAclArn' },
 			}),
 		).toEqual({});
-		expect(template.toJSON().Parameters).not.toHaveProperty(
-			'CloudFrontWebAclArn',
-		);
-		expect(template.toJSON().Parameters).not.toHaveProperty(
-			'SsmParameterValuePRODcmsfrontsfaciaWebAclArnC96584B6F00A464EAD1953AFF4B05118Parameter',
-		);
+		template.hasParameter('CloudFrontWebAclArn', {
+			Type: 'AWS::SSM::Parameter::Value<String>',
+			Default: '/PROD/cms-fronts/faciaWebAclArn',
+		});
 		template.resourceCountIs('AWS::CloudFront::Distribution', 1);
 		template.hasResourceProperties('AWS::CloudFront::Distribution', {
 			DistributionConfig: {
-				WebACLId: Match.absent(),
+				WebACLId: { Ref: 'CloudFrontWebAclArn' },
 			},
 		});
 		expect(template.toJSON()).toMatchSnapshot();
