@@ -7,10 +7,7 @@ import InputCheckboxToggleInline from './InputCheckboxToggleInline';
 import ConditionalField from './ConditionalField';
 import { OphanBanner } from '../OphanBanner';
 import styled from 'styled-components';
-import {
-	isHeadlineAbTestingEnabledOnFront,
-	normaliseHeadline,
-} from '../../util/abTests';
+import { normaliseHeadline } from '../../util/abTests';
 
 interface HeadlineInputProps {
 	abTestEnabled: boolean;
@@ -73,14 +70,9 @@ const HeadlineInput = ({ ...props }: HeadlineInputProps) => {
 
 	const getInputId = (cardId: string, label: string) => `${cardId}-${label}`;
 
-	const isAbTestingEnabledOnFront = isHeadlineAbTestingEnabledOnFront(
-		props.frontId,
-	);
 	return (
-		<HeadlineInputContainer
-			abTestEnabled={props.abTestEnabled && isAbTestingEnabledOnFront}
-		>
-			{props.cardId && isAbTestingEnabledOnFront && (
+		<HeadlineInputContainer abTestEnabled={props.abTestEnabled}>
+			{props.cardId && (
 				<ABTestToggleContainer>
 					<Field
 						name="abTestEnabled"
@@ -96,7 +88,7 @@ const HeadlineInput = ({ ...props }: HeadlineInputProps) => {
 				</ABTestToggleContainer>
 			)}
 
-			{props.abTestEnabled && isAbTestingEnabledOnFront ? (
+			{props.abTestEnabled ? (
 				<HeadlineVariantContainer>
 					<ConditionalField
 						permittedFields={props.editableFields}
@@ -131,14 +123,12 @@ const HeadlineInput = ({ ...props }: HeadlineInputProps) => {
 					data-testid="edit-form-headline-field"
 				/>
 			)}
-			{isAbTestingEnabledOnFront &&
-				props.abTestEnabled &&
-				props.hasActiveABTest && (
-					<OphanBanner
-						isClipboard={props.isClipboard}
-						isTestLive={props.hasActiveABTestOnLiveCard}
-					/>
-				)}
+			{props.abTestEnabled && props.hasActiveABTest && (
+				<OphanBanner
+					isClipboard={props.isClipboard}
+					isTestLive={props.hasActiveABTestOnLiveCard}
+				/>
+			)}
 		</HeadlineInputContainer>
 	);
 };
