@@ -140,17 +140,12 @@ export class FaciaToolCloudFrontWaf extends GuStack {
 					count: {},
 				}),
 				managedRule('AWSManagedRulesAnonymousIpList', 3, { count: {} }),
-				managedRule(
-					'AWSManagedRulesCommonRuleSet',
-					4,
-					{ count: {} },
-					[
-						// Keep the AWS 8 KiB rule in COUNT permanently; collection saves exceed it.
-						'SizeRestrictions_BODY',
-						'SizeRestrictions_QUERYSTRING',
-						'CrossSiteScripting_BODY',
-					],
-				),
+				managedRule('AWSManagedRulesCommonRuleSet', 4, { count: {} }, [
+					// Keep the AWS 8 KiB rule in COUNT permanently; collection saves exceed it.
+					'SizeRestrictions_BODY',
+					'SizeRestrictions_QUERYSTRING',
+					'CrossSiteScripting_BODY',
+				]),
 				managedRule('AWSManagedRulesKnownBadInputsRuleSet', 5, {
 					count: {},
 				}),
