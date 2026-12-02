@@ -144,6 +144,8 @@ export class FaciaToolCloudFrontWaf extends GuStack {
 					// Keep the AWS 8 KiB rule in COUNT permanently; collection saves exceed it.
 					'SizeRestrictions_BODY',
 					'SizeRestrictions_QUERYSTRING',
+					// Keep in COUNT: editorial iframe markup triggers XSS matches, and
+					// AWS cannot exclude just that pattern from this managed rule.
 					'CrossSiteScripting_BODY',
 				]),
 				managedRule('AWSManagedRulesKnownBadInputsRuleSet', 5, {
@@ -188,6 +190,44 @@ export class FaciaToolCloudFrontWaf extends GuStack {
 					'unix-rule-set',
 					'awswaf:managed:aws:posix-os:',
 				),
+				{
+					name: 'BodyXssWithoutIframe',
+					priority: 15,
+					action: { count: {} },
+					statement: {
+						andStatement: {
+							statements: [
+								{
+									xssMatchStatement: {
+										fieldToMatch: { body: { oversizeHandling: 'CONTINUE' } },
+										textTransformations: [{ priority: 0, type: 'NONE' }],
+									},
+								},
+								{
+									notStatement: {
+										statement: {
+											byteMatchStatement: {
+												fieldToMatch: {
+													body: { oversizeHandling: 'CONTINUE' },
+												},
+												positionalConstraint: 'CONTAINS',
+												searchString: '<iframe',
+												textTransformations: [
+													{ priority: 0, type: 'LOWERCASE' },
+												],
+											},
+										},
+									},
+								},
+							],
+						},
+					},
+					visibilityConfig: {
+						cloudWatchMetricsEnabled: true,
+						metricName: 'BodyXssWithoutIframe',
+						sampledRequestsEnabled: false,
+					},
+				},
 			],
 		});
 

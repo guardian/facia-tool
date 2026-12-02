@@ -32,6 +32,7 @@ describe('The FaciaToolCloudFrontWaf stack', () => {
 				'AWS-AWSManagedRulesKnownBadInputsRuleSet-Header',
 				'AWS-AWSManagedRulesLinuxRuleSet-Header',
 				'AWS-AWSManagedRulesUnixRuleSet-Header',
+				'BodyXssWithoutIframe',
 			];
 
 			template.hasResourceProperties('AWS::WAFv2::WebACL', {
@@ -73,6 +74,58 @@ describe('The FaciaToolCloudFrontWaf stack', () => {
 			template.hasOutput('WebAclArn', {});
 		},
 	);
+
+	it('counts body XSS only when the inspected body has no literal iframe prefix', () => {
+		const app = new App();
+		const stack = new FaciaToolCloudFrontWaf(app, 'Waf', {
+			stack: 'cms-fronts',
+			stage: 'CODE',
+			env: { region: 'us-east-1' },
+		});
+		const template = Template.fromStack(stack);
+		template.hasResourceProperties('AWS::WAFv2::WebACL', {
+			Rules: Match.arrayWith([
+				{
+					Name: 'BodyXssWithoutIframe',
+					Priority: 15,
+					Action: { Count: {} },
+					Statement: {
+						AndStatement: {
+							Statements: [
+								{
+									XssMatchStatement: {
+										FieldToMatch: { Body: { OversizeHandling: 'CONTINUE' } },
+										TextTransformations: [{ Priority: 0, Type: 'NONE' }],
+									},
+								},
+								{
+									NotStatement: {
+										Statement: {
+											ByteMatchStatement: {
+												FieldToMatch: {
+													Body: { OversizeHandling: 'CONTINUE' },
+												},
+												PositionalConstraint: 'CONTAINS',
+												SearchString: '<iframe',
+												TextTransformations: [
+													{ Priority: 0, Type: 'LOWERCASE' },
+												],
+											},
+										},
+									},
+								},
+							],
+						},
+					},
+					VisibilityConfig: {
+						CloudWatchMetricsEnabled: true,
+						MetricName: 'BodyXssWithoutIframe',
+						SampledRequestsEnabled: false,
+					},
+				},
+			]),
+		});
+	});
 
 	it('logs count and block matches with sensitive fields protected', () => {
 		const app = new App();
