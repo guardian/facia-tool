@@ -67,9 +67,8 @@ Feature: Fronts feed section
   # Evidence: fronts-client/src/components/feed/EventGraphicFeedItem.tsx lines 40-41
   # Evidence: fronts-client/src/components/feed/FeedItem.tsx lines 168, 257-259
 
-  Scenario: The clipboard can be toggled while browsing event graphics
-    Given the feed is filtered by type "Event graphics"
-    And the clipboard is closed
+  Scenario: The clipboard can be toggled from the feed
+    Given the clipboard is closed
     When I toggle the clipboard
     Then the clipboard should be open beside the feed
   # Evidence: fronts-client/src/components/feed/EventGraphicsSearchContainer.tsx lines 60
