@@ -170,6 +170,7 @@ describe('The FaciaTool stack', () => {
 			maximumInstances: 6,
 		});
 		const template = Template.fromStack(stack);
+		expectCloudFrontOnlyAlbIngress(template);
 		expectOriginHeaderMatching(template);
 		template.hasResourceProperties('AWS::ElasticLoadBalancingV2::Listener', {
 			DefaultActions: [{ Type: 'forward', TargetGroupArn: { Ref: 'TargetGroupFaciatool7B903AE5' } }],
