@@ -99,6 +99,32 @@ const commonRuleSetHeader: CfnWebACL.RuleProperty = {
 	},
 };
 
+const editorialXssEndpoints: CfnWebACL.StatementProperty = {
+	orStatement: {
+		statements: [
+			['POST', '/v2Edits'],
+			['PUT', '/userdata/clipboard'],
+		].map(([method, path]) => ({
+			andStatement: {
+				statements: [
+					{ byteMatchStatement: {
+						fieldToMatch: { method: {} },
+						positionalConstraint: 'EXACTLY',
+						searchString: method,
+						textTransformations: [{ priority: 0, type: 'NONE' }],
+					} },
+					{ byteMatchStatement: {
+						fieldToMatch: { uriPath: {} },
+						positionalConstraint: 'EXACTLY',
+						searchString: path,
+						textTransformations: [{ priority: 0, type: 'NONE' }],
+					} },
+				],
+			},
+		})),
+	},
+};
+
 export class FaciaToolCloudFrontWaf extends GuStack {
 	readonly webAclArn: string;
 
@@ -144,8 +170,9 @@ export class FaciaToolCloudFrontWaf extends GuStack {
 					// Keep the AWS 8 KiB rule in COUNT permanently; collection saves exceed it.
 					'SizeRestrictions_BODY',
 					'SizeRestrictions_QUERYSTRING',
-					// Keep in COUNT: editorial iframe markup triggers XSS matches, and
-					// AWS cannot exclude just that pattern from this managed rule.
+					// Keep in COUNT even when enabling CommonRuleSet blocking: this
+					// rule counts all paths, including editorial iframe false positives.
+					// ManagedBodyXssOtherPaths enforces its label only on other requests.
 					'CrossSiteScripting_BODY',
 				]),
 				managedRule('AWSManagedRulesKnownBadInputsRuleSet', 5, {
@@ -197,6 +224,7 @@ export class FaciaToolCloudFrontWaf extends GuStack {
 					statement: {
 						andStatement: {
 							statements: [
+								editorialXssEndpoints,
 								{
 									xssMatchStatement: {
 										fieldToMatch: { body: { oversizeHandling: 'CONTINUE' } },
@@ -225,6 +253,29 @@ export class FaciaToolCloudFrontWaf extends GuStack {
 					visibilityConfig: {
 						cloudWatchMetricsEnabled: true,
 						metricName: 'BodyXssWithoutIframe',
+						sampledRequestsEnabled: false,
+					},
+				},
+				{
+					name: 'ManagedBodyXssOtherPaths',
+					priority: 16,
+					action: { count: {} },
+					statement: {
+						andStatement: {
+							statements: [
+								{
+									labelMatchStatement: {
+										scope: 'LABEL',
+										key: 'awswaf:managed:aws:core-rule-set:CrossSiteScripting_Body',
+									},
+								},
+								{ notStatement: { statement: editorialXssEndpoints } },
+							],
+						},
+					},
+					visibilityConfig: {
+						cloudWatchMetricsEnabled: true,
+						metricName: 'ManagedBodyXssOtherPaths',
 						sampledRequestsEnabled: false,
 					},
 				},

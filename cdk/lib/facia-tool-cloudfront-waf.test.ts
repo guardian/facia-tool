@@ -2,6 +2,36 @@ import { App } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import { FaciaToolCloudFrontWaf } from './facia-tool-cloudfront-waf';
 
+const editorialEndpoints = {
+	OrStatement: {
+		Statements: [
+			['POST', '/v2Edits'],
+			['PUT', '/userdata/clipboard'],
+		].map(([method, path]) => ({
+			AndStatement: {
+				Statements: [
+					{
+						ByteMatchStatement: {
+							FieldToMatch: { Method: {} },
+							PositionalConstraint: 'EXACTLY',
+							SearchString: method,
+							TextTransformations: [{ Priority: 0, Type: 'NONE' }],
+						},
+					},
+					{
+						ByteMatchStatement: {
+							FieldToMatch: { UriPath: {} },
+							PositionalConstraint: 'EXACTLY',
+							SearchString: path,
+							TextTransformations: [{ Priority: 0, Type: 'NONE' }],
+						},
+					},
+				],
+			},
+		})),
+	},
+};
+
 describe('The FaciaToolCloudFrontWaf stack', () => {
 	it.each(['CODE', 'PROD'])(
 		'creates a COUNT-only %s CloudFront WAF and reports its ARN',
@@ -33,6 +63,7 @@ describe('The FaciaToolCloudFrontWaf stack', () => {
 				'AWS-AWSManagedRulesLinuxRuleSet-Header',
 				'AWS-AWSManagedRulesUnixRuleSet-Header',
 				'BodyXssWithoutIframe',
+				'ManagedBodyXssOtherPaths',
 			];
 
 			template.hasResourceProperties('AWS::WAFv2::WebACL', {
@@ -92,6 +123,7 @@ describe('The FaciaToolCloudFrontWaf stack', () => {
 					Statement: {
 						AndStatement: {
 							Statements: [
+								editorialEndpoints,
 								{
 									XssMatchStatement: {
 										FieldToMatch: { Body: { OversizeHandling: 'CONTINUE' } },
@@ -120,6 +152,29 @@ describe('The FaciaToolCloudFrontWaf stack', () => {
 					VisibilityConfig: {
 						CloudWatchMetricsEnabled: true,
 						MetricName: 'BodyXssWithoutIframe',
+						SampledRequestsEnabled: false,
+					},
+				},
+				{
+					Name: 'ManagedBodyXssOtherPaths',
+					Priority: 16,
+					Action: { Count: {} },
+					Statement: {
+						AndStatement: {
+							Statements: [
+								{
+									LabelMatchStatement: {
+										Scope: 'LABEL',
+										Key: 'awswaf:managed:aws:core-rule-set:CrossSiteScripting_Body',
+									},
+								},
+								{ NotStatement: { Statement: editorialEndpoints } },
+							],
+						},
+					},
+					VisibilityConfig: {
+						CloudWatchMetricsEnabled: true,
+						MetricName: 'ManagedBodyXssOtherPaths',
 						SampledRequestsEnabled: false,
 					},
 				},
