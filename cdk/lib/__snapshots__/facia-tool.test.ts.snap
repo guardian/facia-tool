@@ -1174,10 +1174,12 @@ exports[`The FaciaTool stack matches the CODE snapshot 1`] = `
         ],
         "DefaultActions": [
           {
-            "TargetGroupArn": {
-              "Ref": "TargetGroupFaciatool7B903AE5",
+            "FixedResponseConfig": {
+              "ContentType": "text/plain",
+              "MessageBody": "Access denied",
+              "StatusCode": "403",
             },
-            "Type": "forward",
+            "Type": "fixed-response",
           },
         ],
         "LoadBalancerArn": {
@@ -3937,10 +3939,12 @@ exports[`The FaciaTool stack matches the PROD snapshot 1`] = `
         ],
         "DefaultActions": [
           {
-            "TargetGroupArn": {
-              "Ref": "TargetGroupFaciatool7B903AE5",
+            "FixedResponseConfig": {
+              "ContentType": "text/plain",
+              "MessageBody": "Access denied",
+              "StatusCode": "403",
             },
-            "Type": "forward",
+            "Type": "fixed-response",
           },
         ],
         "LoadBalancerArn": {
