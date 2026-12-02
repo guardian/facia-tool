@@ -174,17 +174,19 @@ export class FaciaTool extends GuStack {
 			action: ListenerAction.forward([ec2App.targetGroup]),
 		});
 
-		const listener = ec2App.listener.node.defaultChild as CfnListener;
-		listener.defaultActions = [
-			{
-				type: 'fixed-response',
-				fixedResponseConfig: {
-					statusCode: '403',
-					contentType: 'text/plain',
-					messageBody: 'Access denied',
+		if (this.stage === 'CODE') {
+			const listener = ec2App.listener.node.defaultChild as CfnListener;
+			listener.defaultActions = [
+				{
+					type: 'fixed-response',
+					fixedResponseConfig: {
+						statusCode: '403',
+						contentType: 'text/plain',
+						messageBody: 'Access denied',
+					},
 				},
-			},
-		];
+			];
+		}
 
 		this.cloudFront({
 			parameter,

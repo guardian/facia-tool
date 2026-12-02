@@ -3939,12 +3939,10 @@ exports[`The FaciaTool stack matches the PROD snapshot 1`] = `
         ],
         "DefaultActions": [
           {
-            "FixedResponseConfig": {
-              "ContentType": "text/plain",
-              "MessageBody": "Access denied",
-              "StatusCode": "403",
+            "TargetGroupArn": {
+              "Ref": "TargetGroupFaciatool7B903AE5",
             },
-            "Type": "fixed-response",
+            "Type": "forward",
           },
         ],
         "LoadBalancerArn": {
