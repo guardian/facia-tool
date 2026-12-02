@@ -32,14 +32,13 @@ describe('The FaciaToolCloudFrontWaf stack', () => {
 				'AWS-AWSManagedRulesKnownBadInputsRuleSet-Header',
 				'AWS-AWSManagedRulesLinuxRuleSet-Header',
 				'AWS-AWSManagedRulesUnixRuleSet-Header',
-				'BodySizeOver16KiB',
 			];
 
 			template.hasResourceProperties('AWS::WAFv2::WebACL', {
 				Name: `Facia-${stage}-WAF`,
 				Scope: 'CLOUDFRONT',
 				DefaultAction: { Allow: {} },
-				Rules: Match.arrayWith(
+				Rules: Match.arrayEquals(
 					ruleNames.map((name, index) =>
 						Match.objectLike({
 							Name: name,
@@ -74,39 +73,6 @@ describe('The FaciaToolCloudFrontWaf stack', () => {
 			template.hasOutput('WebAclArn', {});
 		},
 	);
-
-	it('counts bodies strictly over 16 KiB, including bodies beyond the inspection limit', () => {
-		const app = new App();
-		const stack = new FaciaToolCloudFrontWaf(app, 'Waf', {
-			stack: 'cms-fronts',
-			stage: 'CODE',
-			env: { region: 'us-east-1' },
-		});
-		const template = Template.fromStack(stack);
-
-		template.hasResourceProperties('AWS::WAFv2::WebACL', {
-			Rules: Match.arrayWith([
-				{
-					Name: 'BodySizeOver16KiB',
-					Priority: 15,
-					Action: { Count: {} },
-					Statement: {
-						SizeConstraintStatement: {
-							ComparisonOperator: 'GT',
-							Size: 16384,
-							FieldToMatch: { Body: { OversizeHandling: 'MATCH' } },
-							TextTransformations: [{ Priority: 0, Type: 'NONE' }],
-						},
-					},
-					VisibilityConfig: {
-						CloudWatchMetricsEnabled: true,
-						MetricName: 'BodySizeOver16KiB',
-						SampledRequestsEnabled: false,
-					},
-				},
-			]),
-		});
-	});
 
 	it('logs count and block matches with sensitive fields protected', () => {
 		const app = new App();
