@@ -2,9 +2,23 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react-swc';
 import tsconfigPaths from 'vite-tsconfig-paths';
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
 	plugins: [tsconfigPaths(), react()],
 	base: '/assets/fronts-client-v2',
+	resolve: {
+		// React only reports commits to Profiler's onRender (used by PerfProfiler
+		// for the slow_render records) in its profiling build.
+		alias:
+			command === 'build'
+				? [
+						{ find: /^react-dom$/, replacement: 'react-dom/profiling' },
+						{
+							find: /^scheduler\/tracing$/,
+							replacement: 'scheduler/tracing-profiling',
+						},
+					]
+				: [],
+	},
 	build: {
 		manifest: true,
 		rollupOptions: {
@@ -37,4 +51,4 @@ export default defineConfig({
 					: 'https://fronts.local.dev-gutools.co.uk',
 		},
 	},
-});
+}));

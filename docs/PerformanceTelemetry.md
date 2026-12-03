@@ -18,7 +18,7 @@ Every record has `type`, `sessionId` and `ts`, plus `openFronts`, `clipboardCard
 | --- | --- | --- |
 | `slow_action` | Redux dispatch over 16ms (`util/perfMiddleware.ts`) | `actionType`, `durationMs` |
 | `action_summary` | Per action type every 30s | `actionType`, `count`, `totalMs`, `maxMs` |
-| `slow_render` | React commits over 16ms (`PerfProfiler`) | `component`, `phase`, `durationMs`, `baseDurationMs` |
+| `slow_render` | React commits over 16ms (`PerfProfiler`, which needs the React profiling build that `vite.config.mts` uses for production builds) | `component`, `phase`, `durationMs`, `baseDurationMs` |
 | `long_task`, `long_animation_frame` | `util/perfObservers.ts` (the latter is Chrome only) | `durationMs`, `blockingMs`, `scriptSource`, `scriptFunction`, `invoker` |
 | `slow_event` | Input events over 100ms | `eventName`, `durationMs`, `processingMs`, `target` |
 | `lcp` | Largest contentful paint | `durationMs` |
