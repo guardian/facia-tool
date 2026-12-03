@@ -113,7 +113,7 @@ export default async (url: string, body: RequestInit = {}) => {
 	} finally {
 		record('api_request', {
 			urlPattern: toUrlPattern(url),
-			method: body.method || 'GET',
+			method: (body.method || 'GET').toUpperCase(),
 			status,
 			durationMs: Math.round(performance.now() - start),
 		});
