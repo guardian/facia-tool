@@ -34,9 +34,8 @@ import {
 	SecurityGroup,
 	UserData,
 } from 'aws-cdk-lib/aws-ec2';
+import type { CfnListener } from 'aws-cdk-lib/aws-elasticloadbalancingv2';
 import { ListenerAction, ListenerCondition } from 'aws-cdk-lib/aws-elasticloadbalancingv2';
-// Second PR: uncomment together with the listener default action below.
-// import type { CfnListener } from 'aws-cdk-lib/aws-elasticloadbalancingv2';
 import {
 	AccountPrincipal,
 	CompositePrincipal,
@@ -107,12 +106,10 @@ export class FaciaTool extends GuStack {
 
 		const ec2App = new GuEc2App(this, {
 			app,
-			access: this.stage === 'CODE'
-				? {
-						scope: AccessScope.RESTRICTED,
-						cidrRanges: [Peer.prefixList(props.cloudFrontOriginPrefixListId)],
-					}
-				: { scope: AccessScope.PUBLIC },
+			access: {
+				scope: AccessScope.RESTRICTED,
+				cidrRanges: [Peer.prefixList(props.cloudFrontOriginPrefixListId)],
+			},
 			applicationPort,
 			instanceType: new InstanceType(props.instanceType),
 			monitoringConfiguration: {
@@ -169,19 +166,25 @@ export class FaciaTool extends GuStack {
 		});
 		const originHeaderValue = originSecret.secretValue.unsafeUnwrap();
 
-		// Install the matching rule before enforcing it, so the second deployment cannot
-		// switch the default action before the forwarding rule exists.
 		ec2App.listener.addAction('CloudFrontOrigin', {
 			priority: 1,
 			conditions: [ListenerCondition.httpHeader(originHeaderName, [originHeaderValue])],
 			action: ListenerAction.forward([ec2App.targetGroup]),
 		});
 
-		// Second PR: uncomment only after this header has propagated to CloudFront in
-		// the target stage and the matching listener rule has been verified. Update
-		// the default-action assertion and snapshots in facia-tool.test.ts as well.
-		// const listener = ec2App.listener.node.defaultChild as CfnListener;
-		// listener.defaultActions = [{ type: 'fixed-response', fixedResponseConfig: { statusCode: '403', contentType: 'text/plain', messageBody: 'Access denied' } }];
+		if (this.stage === 'CODE') {
+			const listener = ec2App.listener.node.defaultChild as CfnListener;
+			listener.defaultActions = [
+				{
+					type: 'fixed-response',
+					fixedResponseConfig: {
+						statusCode: '403',
+						contentType: 'text/plain',
+						messageBody: 'Access denied',
+					},
+				},
+			];
+		}
 
 		this.cloudFront({
 			parameter,

@@ -1174,10 +1174,12 @@ exports[`The FaciaTool stack matches the CODE snapshot 1`] = `
         ],
         "DefaultActions": [
           {
-            "TargetGroupArn": {
-              "Ref": "TargetGroupFaciatool7B903AE5",
+            "FixedResponseConfig": {
+              "ContentType": "text/plain",
+              "MessageBody": "Access denied",
+              "StatusCode": "403",
             },
-            "Type": "forward",
+            "Type": "fixed-response",
           },
         ],
         "LoadBalancerArn": {
@@ -2847,6 +2849,7 @@ exports[`The FaciaTool stack matches the PROD snapshot 1`] = `
       "GuAccessLoggingBucketParameter",
       "GuApplicationTargetGroup",
       "GuHttpsApplicationListener",
+      "GuSecurityGroup",
       "GuAlb5xxPercentageAlarm",
       "GuUnhealthyInstancesAlarm",
       "GuCname",
@@ -3225,6 +3228,27 @@ exports[`The FaciaTool stack matches the PROD snapshot 1`] = `
         "SourceSecurityGroupId": {
           "Fn::GetAtt": [
             "LoadBalancerFaciatoolSecurityGroupF59B8036",
+            "GroupId",
+          ],
+        },
+        "ToPort": 9000,
+      },
+      "Type": "AWS::EC2::SecurityGroupIngress",
+    },
+    "DatabaseAccessSecurityGroupFaciatoolfromFaciaTooleuwest1PRODRestrictedIngressSecurityGroupFaciatoolEB37849C90007778C7A2": {
+      "Properties": {
+        "Description": "Load balancer to target",
+        "FromPort": 9000,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "DatabaseAccessSecurityGroupFaciatool6BB0DD52",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "SourceSecurityGroupId": {
+          "Fn::GetAtt": [
+            "RestrictedIngressSecurityGroupFaciatool6A0BEAA0",
             "GroupId",
           ],
         },
@@ -3727,6 +3751,27 @@ exports[`The FaciaTool stack matches the PROD snapshot 1`] = `
       },
       "Type": "AWS::EC2::SecurityGroupIngress",
     },
+    "GuHttpsEgressSecurityGroupFaciatoolfromFaciaTooleuwest1PRODRestrictedIngressSecurityGroupFaciatoolEB37849C90007E2EDF18": {
+      "Properties": {
+        "Description": "Load balancer to target",
+        "FromPort": 9000,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "GuHttpsEgressSecurityGroupFaciatoolC5C70906",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "SourceSecurityGroupId": {
+          "Fn::GetAtt": [
+            "RestrictedIngressSecurityGroupFaciatool6A0BEAA0",
+            "GroupId",
+          ],
+        },
+        "ToPort": 9000,
+      },
+      "Type": "AWS::EC2::SecurityGroupIngress",
+    },
     "GuLogShippingPolicy981BFE5A": {
       "Properties": {
         "PolicyDocument": {
@@ -4051,6 +4096,12 @@ exports[`The FaciaTool stack matches the PROD snapshot 1`] = `
               "GroupId",
             ],
           },
+          {
+            "Fn::GetAtt": [
+              "RestrictedIngressSecurityGroupFaciatool6A0BEAA0",
+              "GroupId",
+            ],
+          },
         ],
         "Subnets": {
           "Ref": "PublicSubnets",
@@ -4084,15 +4135,6 @@ exports[`The FaciaTool stack matches the PROD snapshot 1`] = `
     "LoadBalancerFaciatoolSecurityGroupF59B8036": {
       "Properties": {
         "GroupDescription": "Automatically created Security Group for ELB FaciaTooleuwest1PRODLoadBalancerFaciatoolE684BF89",
-        "SecurityGroupIngress": [
-          {
-            "CidrIp": "0.0.0.0/0",
-            "Description": "Allow from anyone on port 443",
-            "FromPort": 443,
-            "IpProtocol": "tcp",
-            "ToPort": 443,
-          },
-        ],
         "Tags": [
           {
             "Key": "App",
@@ -4476,6 +4518,113 @@ exports[`The FaciaTool stack matches the PROD snapshot 1`] = `
         ],
       },
       "Type": "AWS::IAM::Policy",
+    },
+    "RestrictedIngressSecurityGroupFaciatool6A0BEAA0": {
+      "Properties": {
+        "GroupDescription": "Allow restricted ingress from CIDR ranges",
+        "Tags": [
+          {
+            "Key": "App",
+            "Value": "facia-tool",
+          },
+          {
+            "Key": "gu:cdk:version",
+            "Value": "TEST",
+          },
+          {
+            "Key": "gu:repo",
+            "Value": "guardian/facia-tool",
+          },
+          {
+            "Key": "Stack",
+            "Value": "cms-fronts",
+          },
+          {
+            "Key": "Stage",
+            "Value": "PROD",
+          },
+        ],
+        "VpcId": {
+          "Ref": "VpcId",
+        },
+      },
+      "Type": "AWS::EC2::SecurityGroup",
+    },
+    "RestrictedIngressSecurityGroupFaciatoolfrompl4fa045264435E8E0F11": {
+      "Properties": {
+        "Description": "Allow access on port 443 from pl-4fa04526",
+        "FromPort": 443,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "RestrictedIngressSecurityGroupFaciatool6A0BEAA0",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "SourcePrefixListId": "pl-4fa04526",
+        "ToPort": 443,
+      },
+      "Type": "AWS::EC2::SecurityGroupIngress",
+    },
+    "RestrictedIngressSecurityGroupFaciatooltoFaciaTooleuwest1PRODCapiEndpointSecurityGroup1E0AFCC090006A6332DD": {
+      "Properties": {
+        "Description": "Load balancer to target",
+        "DestinationSecurityGroupId": {
+          "Ref": "CapiEndpointSsmKeyNewVPC",
+        },
+        "FromPort": 9000,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "RestrictedIngressSecurityGroupFaciatool6A0BEAA0",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "ToPort": 9000,
+      },
+      "Type": "AWS::EC2::SecurityGroupEgress",
+    },
+    "RestrictedIngressSecurityGroupFaciatooltoFaciaTooleuwest1PRODDatabaseAccessSecurityGroupFaciatoolBC9C5918900074AF2B86": {
+      "Properties": {
+        "Description": "Load balancer to target",
+        "DestinationSecurityGroupId": {
+          "Fn::GetAtt": [
+            "DatabaseAccessSecurityGroupFaciatool6BB0DD52",
+            "GroupId",
+          ],
+        },
+        "FromPort": 9000,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "RestrictedIngressSecurityGroupFaciatool6A0BEAA0",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "ToPort": 9000,
+      },
+      "Type": "AWS::EC2::SecurityGroupEgress",
+    },
+    "RestrictedIngressSecurityGroupFaciatooltoFaciaTooleuwest1PRODGuHttpsEgressSecurityGroupFaciatoolC8AD44659000C3D1E5C3": {
+      "Properties": {
+        "Description": "Load balancer to target",
+        "DestinationSecurityGroupId": {
+          "Fn::GetAtt": [
+            "GuHttpsEgressSecurityGroupFaciatoolC5C70906",
+            "GroupId",
+          ],
+        },
+        "FromPort": 9000,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "RestrictedIngressSecurityGroupFaciatool6A0BEAA0",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "ToPort": 9000,
+      },
+      "Type": "AWS::EC2::SecurityGroupEgress",
     },
     "SendEmailPolicyE4FDC241": {
       "Properties": {

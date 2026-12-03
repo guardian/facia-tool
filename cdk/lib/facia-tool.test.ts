@@ -47,7 +47,7 @@ const expectCloudFrontOnlyAlbIngress = (template: Template) => {
 	});
 };
 
-const expectOriginHeaderPreparation = (template: Template) => {
+const expectOriginHeaderMatching = (template: Template) => {
 	template.resourceCountIs('AWS::SecretsManager::Secret', 1);
 	template.hasResourceProperties('AWS::SecretsManager::Secret', {
 		GenerateSecretString: {
@@ -88,9 +88,6 @@ const expectOriginHeaderPreparation = (template: Template) => {
 		],
 		Actions: [{ Type: 'forward', TargetGroupArn: { Ref: 'TargetGroupFaciatool7B903AE5' } }],
 	});
-	template.hasResourceProperties('AWS::ElasticLoadBalancingV2::Listener', {
-		DefaultActions: [{ Type: 'forward', TargetGroupArn: { Ref: 'TargetGroupFaciatool7B903AE5' } }],
-	});
 };
 
 describe('The FaciaTool stack', () => {
@@ -118,7 +115,19 @@ describe('The FaciaTool stack', () => {
 		});
 		const template = Template.fromStack(stack);
 		expectCloudFrontOnlyAlbIngress(template);
-		expectOriginHeaderPreparation(template);
+		expectOriginHeaderMatching(template);
+		template.hasResourceProperties('AWS::ElasticLoadBalancingV2::Listener', {
+			DefaultActions: [
+				{
+					Type: 'fixed-response',
+					FixedResponseConfig: {
+						StatusCode: '403',
+						ContentType: 'text/plain',
+						MessageBody: 'Access denied',
+					},
+				},
+			],
+		});
 		expect(template.findResources('AWS::SSM::Parameter', {
 			Properties: { Name: '/infosec/waf/services/CODE/facia-tool-alb-arn' },
 		})).toEqual({});
@@ -161,7 +170,11 @@ describe('The FaciaTool stack', () => {
 			maximumInstances: 6,
 		});
 		const template = Template.fromStack(stack);
-		expectOriginHeaderPreparation(template);
+		expectCloudFrontOnlyAlbIngress(template);
+		expectOriginHeaderMatching(template);
+		template.hasResourceProperties('AWS::ElasticLoadBalancingV2::Listener', {
+			DefaultActions: [{ Type: 'forward', TargetGroupArn: { Ref: 'TargetGroupFaciatool7B903AE5' } }],
+		});
 		expect(template.findResources('AWS::SSM::Parameter', {
 			Properties: { Name: '/infosec/waf/services/PROD/facia-tool-alb-arn' },
 		})).toEqual({});
