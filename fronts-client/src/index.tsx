@@ -7,7 +7,6 @@ import '@guardian/stand/fonts/MaterialSymbolsOutlined.css';
 // Open Sans @font-face used by @guardian/stand; only applied within subnav components
 import '@guardian/stand/fonts/OpenSans.css';
 
-import './util/tti';
 import React from 'react';
 import { render } from 'react-dom';
 import { Provider } from 'react-redux';
