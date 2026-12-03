@@ -40,11 +40,6 @@ declare module 'normalise-with-fields' {
 	export const createFieldType: any;
 }
 
-declare module 'tti-polyfill' {
-	const content: any;
-	export default content;
-}
-
 // Added as @types/react-router-redux imports an older, incompatible version of redux types.
 declare module 'react-router-redux' {
 	import {
