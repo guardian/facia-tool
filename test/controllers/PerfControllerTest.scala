@@ -19,6 +19,15 @@ class PerfControllerTest extends FreeSpec with Matchers {
       )
     }
 
+    "writes whole numbers as longs so large values such as epoch milliseconds keep their precision" in {
+      val record = Json.obj("ts" -> 1796318571528L, "count" -> 1, "ms" -> 12.5)
+      PerfController.toMarkerFields(record, "abc") should contain allOf (
+        "perf_ts" -> 1796318571528L,
+        "perf_count" -> 1L,
+        "perf_ms" -> 12.5
+      )
+    }
+
     "drops nested values" in {
       val record = Json.obj("type" -> "x", "nested" -> Json.obj("a" -> 1))
       PerfController.toMarkerFields(record, "abc").keySet shouldBe Set(
