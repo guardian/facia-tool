@@ -34,6 +34,7 @@ const editorialEndpoints = {
 
 describe('The FaciaToolCloudFrontWaf stack', () => {
 	const managedRuleSetsToBlock = [
+    'AWS-AWSManagedRulesLinuxRuleSet',
 		'AWS-AWSManagedRulesAdminProtectionRuleSet',
 		'AWS-AWSManagedRulesAmazonIpReputationList',
 		'AWS-AWSManagedRulesKnownBadInputsRuleSet',
