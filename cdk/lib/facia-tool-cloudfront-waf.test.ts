@@ -2,6 +2,36 @@ import { App } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import { FaciaToolCloudFrontWaf } from './facia-tool-cloudfront-waf';
 
+const editorialEndpoints = {
+	OrStatement: {
+		Statements: [
+			['POST', '/v2Edits'],
+			['PUT', '/userdata/clipboard'],
+		].map(([method, path]) => ({
+			AndStatement: {
+				Statements: [
+					{
+						ByteMatchStatement: {
+							FieldToMatch: { Method: {} },
+							PositionalConstraint: 'EXACTLY',
+							SearchString: method,
+							TextTransformations: [{ Priority: 0, Type: 'NONE' }],
+						},
+					},
+					{
+						ByteMatchStatement: {
+							FieldToMatch: { UriPath: {} },
+							PositionalConstraint: 'EXACTLY',
+							SearchString: path,
+							TextTransformations: [{ Priority: 0, Type: 'NONE' }],
+						},
+					},
+				],
+			},
+		})),
+	},
+};
+
 describe('The FaciaToolCloudFrontWaf stack', () => {
 	it.each(['CODE', 'PROD'])(
 		'creates a COUNT-only %s CloudFront WAF and reports its ARN',
@@ -32,14 +62,15 @@ describe('The FaciaToolCloudFrontWaf stack', () => {
 				'AWS-AWSManagedRulesKnownBadInputsRuleSet-Header',
 				'AWS-AWSManagedRulesLinuxRuleSet-Header',
 				'AWS-AWSManagedRulesUnixRuleSet-Header',
-				'BodySizeOver16KiB',
+				'BodyXssWithoutIframe',
+				'ManagedBodyXssOtherPaths',
 			];
 
 			template.hasResourceProperties('AWS::WAFv2::WebACL', {
 				Name: `Facia-${stage}-WAF`,
 				Scope: 'CLOUDFRONT',
 				DefaultAction: { Allow: {} },
-				Rules: Match.arrayWith(
+				Rules: Match.arrayEquals(
 					ruleNames.map((name, index) =>
 						Match.objectLike({
 							Name: name,
@@ -75,7 +106,7 @@ describe('The FaciaToolCloudFrontWaf stack', () => {
 		},
 	);
 
-	it('counts bodies strictly over 16 KiB, including bodies beyond the inspection limit', () => {
+	it('counts body XSS only when the inspected body has no literal iframe prefix', () => {
 		const app = new App();
 		const stack = new FaciaToolCloudFrontWaf(app, 'Waf', {
 			stack: 'cms-fronts',
@@ -83,24 +114,67 @@ describe('The FaciaToolCloudFrontWaf stack', () => {
 			env: { region: 'us-east-1' },
 		});
 		const template = Template.fromStack(stack);
-
 		template.hasResourceProperties('AWS::WAFv2::WebACL', {
 			Rules: Match.arrayWith([
 				{
-					Name: 'BodySizeOver16KiB',
+					Name: 'BodyXssWithoutIframe',
 					Priority: 15,
 					Action: { Count: {} },
 					Statement: {
-						SizeConstraintStatement: {
-							ComparisonOperator: 'GT',
-							Size: 16384,
-							FieldToMatch: { Body: { OversizeHandling: 'MATCH' } },
-							TextTransformations: [{ Priority: 0, Type: 'NONE' }],
+						AndStatement: {
+							Statements: [
+								editorialEndpoints,
+								{
+									XssMatchStatement: {
+										FieldToMatch: { Body: { OversizeHandling: 'CONTINUE' } },
+										TextTransformations: [{ Priority: 0, Type: 'NONE' }],
+									},
+								},
+								{
+									NotStatement: {
+										Statement: {
+											ByteMatchStatement: {
+												FieldToMatch: {
+													Body: { OversizeHandling: 'CONTINUE' },
+												},
+												PositionalConstraint: 'CONTAINS',
+												SearchString: '<iframe',
+												TextTransformations: [
+													{ Priority: 0, Type: 'LOWERCASE' },
+												],
+											},
+										},
+									},
+								},
+							],
 						},
 					},
 					VisibilityConfig: {
 						CloudWatchMetricsEnabled: true,
-						MetricName: 'BodySizeOver16KiB',
+						MetricName: 'BodyXssWithoutIframe',
+						SampledRequestsEnabled: false,
+					},
+				},
+				{
+					Name: 'ManagedBodyXssOtherPaths',
+					Priority: 16,
+					Action: { Count: {} },
+					Statement: {
+						AndStatement: {
+							Statements: [
+								{
+									LabelMatchStatement: {
+										Scope: 'LABEL',
+										Key: 'awswaf:managed:aws:core-rule-set:CrossSiteScripting_Body',
+									},
+								},
+								{ NotStatement: { Statement: editorialEndpoints } },
+							],
+						},
+					},
+					VisibilityConfig: {
+						CloudWatchMetricsEnabled: true,
+						MetricName: 'ManagedBodyXssOtherPaths',
 						SampledRequestsEnabled: false,
 					},
 				},

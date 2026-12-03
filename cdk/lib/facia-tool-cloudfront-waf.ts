@@ -99,6 +99,32 @@ const commonRuleSetHeader: CfnWebACL.RuleProperty = {
 	},
 };
 
+const editorialXssEndpoints: CfnWebACL.StatementProperty = {
+	orStatement: {
+		statements: [
+			['POST', '/v2Edits'],
+			['PUT', '/userdata/clipboard'],
+		].map(([method, path]) => ({
+			andStatement: {
+				statements: [
+					{ byteMatchStatement: {
+						fieldToMatch: { method: {} },
+						positionalConstraint: 'EXACTLY',
+						searchString: method,
+						textTransformations: [{ priority: 0, type: 'NONE' }],
+					} },
+					{ byteMatchStatement: {
+						fieldToMatch: { uriPath: {} },
+						positionalConstraint: 'EXACTLY',
+						searchString: path,
+						textTransformations: [{ priority: 0, type: 'NONE' }],
+					} },
+				],
+			},
+		})),
+	},
+};
+
 export class FaciaToolCloudFrontWaf extends GuStack {
 	readonly webAclArn: string;
 
@@ -144,6 +170,9 @@ export class FaciaToolCloudFrontWaf extends GuStack {
 					// Keep the AWS 8 KiB rule in COUNT permanently; collection saves exceed it.
 					'SizeRestrictions_BODY',
 					'SizeRestrictions_QUERYSTRING',
+					// Keep in COUNT even when enabling CommonRuleSet blocking: this
+					// rule counts all paths, including editorial iframe false positives.
+					// ManagedBodyXssOtherPaths enforces its label only on other requests.
 					'CrossSiteScripting_BODY',
 				]),
 				managedRule('AWSManagedRulesKnownBadInputsRuleSet', 5, {
@@ -189,23 +218,64 @@ export class FaciaToolCloudFrontWaf extends GuStack {
 					'awswaf:managed:aws:posix-os:',
 				),
 				{
-					name: 'BodySizeOver16KiB',
+					name: 'BodyXssWithoutIframe',
 					priority: 15,
 					action: { count: {} },
 					statement: {
-						sizeConstraintStatement: {
-							comparisonOperator: 'GT',
-							size: 16384,
-							fieldToMatch: {
-								// WAF only inspects the first 16 KiB. MATCH counts larger bodies;
-								body: { oversizeHandling: 'MATCH' },
-							},
-							textTransformations: [{ priority: 0, type: 'NONE' }],
+						andStatement: {
+							statements: [
+								editorialXssEndpoints,
+								{
+									xssMatchStatement: {
+										fieldToMatch: { body: { oversizeHandling: 'CONTINUE' } },
+										textTransformations: [{ priority: 0, type: 'NONE' }],
+									},
+								},
+								{
+									notStatement: {
+										statement: {
+											byteMatchStatement: {
+												fieldToMatch: {
+													body: { oversizeHandling: 'CONTINUE' },
+												},
+												positionalConstraint: 'CONTAINS',
+												searchString: '<iframe',
+												textTransformations: [
+													{ priority: 0, type: 'LOWERCASE' },
+												],
+											},
+										},
+									},
+								},
+							],
 						},
 					},
 					visibilityConfig: {
 						cloudWatchMetricsEnabled: true,
-						metricName: 'BodySizeOver16KiB',
+						metricName: 'BodyXssWithoutIframe',
+						sampledRequestsEnabled: false,
+					},
+				},
+				{
+					name: 'ManagedBodyXssOtherPaths',
+					priority: 16,
+					action: { count: {} },
+					statement: {
+						andStatement: {
+							statements: [
+								{
+									labelMatchStatement: {
+										scope: 'LABEL',
+										key: 'awswaf:managed:aws:core-rule-set:CrossSiteScripting_Body',
+									},
+								},
+								{ notStatement: { statement: editorialXssEndpoints } },
+							],
+						},
+					},
+					visibilityConfig: {
+						cloudWatchMetricsEnabled: true,
+						metricName: 'ManagedBodyXssOtherPaths',
 						sampledRequestsEnabled: false,
 					},
 				},
