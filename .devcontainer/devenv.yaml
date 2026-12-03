@@ -32,7 +32,9 @@ forwardPorts:
 
 # Optional: IDE plugins - shared project plugins like language support
 plugins:
-  vscode: ['cweijan.vscode-postgresql-client2']
+  vscode:
+    - cweijan.vscode-postgresql-client2
+    - CucumberOpen.cucumber-official 
   intellij: []
 
 # Optional: Commands to run after container creation
