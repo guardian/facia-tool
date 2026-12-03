@@ -45,14 +45,18 @@ object PerfController {
       .mkString
 
   /** Flattens scalar values only, prefixed so they cannot clash with other log
-    * fields. Nested values are dropped to keep the log schema flat.
+    * fields. Nested values are dropped to keep the log schema flat. Whole
+    * numbers are written as longs so that Elasticsearch does not map them as
+    * floats, which would round values such as epoch milliseconds.
     */
   def toMarkerFields(
       record: JsObject,
       userHash: String
   ): Map[String, Any] =
     record.fields.collect {
-      case (key, JsString(value))  => s"perf_$key" -> (value: Any)
+      case (key, JsString(value)) => s"perf_$key" -> (value: Any)
+      case (key, JsNumber(value)) if value.isWhole =>
+        s"perf_$key" -> (value.toLong: Any)
       case (key, JsNumber(value))  => s"perf_$key" -> (value.toDouble: Any)
       case (key, JsBoolean(value)) => s"perf_$key" -> (value: Any)
     }.toMap + ("perf_userHash" -> userHash)
