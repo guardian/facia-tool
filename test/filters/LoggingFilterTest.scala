@@ -7,8 +7,10 @@ import org.apache.pekko.actor.ActorSystem
 import org.apache.pekko.stream.Materializer
 import org.scalatest.{BeforeAndAfterAll, FreeSpec, Matchers}
 import org.slf4j.LoggerFactory
+import net.logstash.logback.encoder.LogstashEncoder
 import play.api.mvc.{RequestHeader, Result, Results}
 import play.api.test.FakeRequest
+import play.api.libs.json.Json
 
 import scala.concurrent.duration._
 import scala.concurrent.{Await, ExecutionContext, Future}
@@ -76,16 +78,54 @@ class LoggingFilterTest extends FreeSpec with Matchers with BeforeAndAfterAll {
       )
     }
 
+    "logs recognised WAF headers as a structured array without logging other headers" in {
+      val request = FakeRequest("GET", "/").withHeaders(
+        "X-Amzn-Waf-Common-Rule-Set" -> "true",
+        "x-amzn-waf-anonymous-ip-list" -> "true",
+        "x-amzn-waf-linux-rule-set" -> "false",
+        "x-amzn-waf-unknown-rule" -> "true",
+        "Cookie" -> "private-cookie",
+        "Authorization" -> "private-token"
+      )
+      val (_, events) = run(request, _ => Future.successful(Results.Ok))
+      val encoder = new LogstashEncoder
+      encoder.start()
+      val encoded =
+        try new String(encoder.encode(events.head), java.nio.charset.StandardCharsets.UTF_8)
+        finally encoder.stop()
+
+      (Json.parse(encoded) \ "wafRules").as[Seq[String]] shouldBe Seq(
+        "anonymous-ip-list",
+        "common-rule-set"
+      )
+      encoded should not include "private-cookie"
+      encoded should not include "private-token"
+      encoded should not include "unknown-rule"
+    }
+
+    "omits wafRules when no recognised WAF headers are true" in {
+      val (_, events) = run(
+        FakeRequest("GET", "/")
+          .withHeaders("x-amzn-waf-common-rule-set" -> "false"),
+        _ => Future.successful(Results.Ok)
+      )
+      events.head.getMarkerList.get(0).toString should not include "wafRules"
+    }
+
     "logs failed requests as errors and propagates the failure" in {
       val (result, events) =
         run(
-          FakeRequest("GET", "/"),
+          FakeRequest("GET", "/")
+            .withHeaders("x-amzn-waf-common-rule-set" -> "true"),
           _ => Future.failed(new RuntimeException("boom"))
         )
 
       result.isFailure shouldBe true
       events.map(_.getLevel.toString) shouldBe List("ERROR")
       events.head.getMarkerList.get(0).toString should include("status=500")
+      events.head.getMarkerList.get(0).toString should include(
+        "wafRules=[common-rule-set]"
+      )
     }
   }
 }
