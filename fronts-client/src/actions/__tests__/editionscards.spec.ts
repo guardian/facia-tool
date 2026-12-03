@@ -9,7 +9,7 @@ import { actionNames as externalArticleActionNames } from 'bundles/externalArtic
 import { createCard } from 'util/card';
 import { RefDrop } from 'util/collectionUtils';
 
-jest.mock('uuid/v4', () => () => 'card1');
+jest.mock('uuid', () => ({ v4: () => 'card1' }));
 const middlewares = [thunk];
 const mockStore = configureMockStore(middlewares);
 const idDrop = (id: string): RefDrop => ({ type: 'REF', data: id });

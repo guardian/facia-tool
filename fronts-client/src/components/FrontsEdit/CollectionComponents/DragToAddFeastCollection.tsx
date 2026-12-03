@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import v4 from 'uuid/v4';
+import { v4 } from 'uuid';
 import { DraggingArticleComponent } from './ArticleDrag';
 import { DragToAdd } from './DragToAdd';
 import { Card } from 'types/Collection';

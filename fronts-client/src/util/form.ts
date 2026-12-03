@@ -12,7 +12,7 @@ import { selectCard } from 'selectors/shared';
 import { findActiveOrDraftTest } from './abTests';
 import { selectFrontsWithCollection } from 'selectors/frontsSelectors';
 import { selectUserFullName, selectUserEmail } from 'selectors/configSelectors';
-import v4 from 'uuid/v4';
+import { v4 } from 'uuid';
 
 export interface CardFormData {
 	headline: string;

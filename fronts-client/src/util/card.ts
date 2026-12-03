@@ -1,4 +1,4 @@
-import v4 from 'uuid/v4';
+import { v4 } from 'uuid';
 import { Card, CardMeta } from 'types/Collection';
 import pick from 'lodash/pick';
 import cloneDeep from 'lodash/cloneDeep';

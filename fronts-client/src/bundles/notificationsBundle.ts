@@ -1,6 +1,6 @@
 import type { Action } from 'types/Action';
 import type { State } from 'types/State';
-import v4 from 'uuid/v4';
+import { v4 } from 'uuid';
 
 type NotificationLevels = 'error';
 

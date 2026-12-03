@@ -2,7 +2,7 @@ import type { Card, CardMeta } from 'types/Collection';
 import type { CAPIInteractiveAtomResponse } from 'services/capiQuery';
 import { getAbsolutePath, isGuardianUrl, isValidSnapLinkUrl } from './url';
 import fetchOpenGraphData from './openGraph';
-import v4 from 'uuid/v4';
+import { v4 } from 'uuid';
 import set from 'lodash/fp/set';
 import { PartialBy } from 'types/Util';
 

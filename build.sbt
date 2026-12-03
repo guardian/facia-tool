@@ -114,12 +114,20 @@ libraryDependencies ++= Seq(
 excludeDependencies ++= Seq(
   // As of Play 3.0, groupId has changed to org.playframework; exclude transitive dependencies to the old artifacts
   // Hopefully this workaround can be removed once play-json-extensions either updates to Play 3.0 or is merged into play-json
-  ExclusionRule(organization = "com.typesafe.play")
+  ExclusionRule(organization = "com.typesafe.play"),
+  // play-test pulls in a browser testing stack (Selenium, FluentLenium, HtmlUnit, Appium) that no test uses
+  ExclusionRule(organization = "org.seleniumhq.selenium"),
+  ExclusionRule(organization = "io.fluentlenium"),
+  ExclusionRule(organization = "net.sourceforge.htmlunit"),
+  ExclusionRule(organization = "io.appium")
 )
 
 dependencyOverrides ++= Seq(
   // Pinned to resolve transitive dependencies between Play and Scalikejdbc
-  "org.scala-lang.modules" %% "scala-parser-combinators" % "2.1.1"
+  "org.scala-lang.modules" %% "scala-parser-combinators" % "2.1.1",
+  "ch.qos.logback" % "logback-core" % "1.5.34",
+  "ch.qos.logback" % "logback-classic" % "1.5.34",
+  "commons-io" % "commons-io" % "2.20.0"
 )
 
 val UsesDatabaseTest = config("database-int") extend Test

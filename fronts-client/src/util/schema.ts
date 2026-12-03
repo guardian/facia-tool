@@ -1,5 +1,5 @@
 import { createType, build, createFieldType } from 'normalise-with-fields';
-import v4 from 'uuid/v4';
+import { v4 } from 'uuid';
 import { Card } from 'types/Collection';
 
 const preProcessCard = (card: Card): object => ({

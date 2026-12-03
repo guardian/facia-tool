@@ -34,7 +34,7 @@ import { createSelectCollection } from 'selectors/shared';
 
 const middlewares = [thunk];
 const mockStore = configureMockStore(middlewares);
-jest.mock('uuid/v4', () => () => 'uuid');
+jest.mock('uuid', () => ({ v4: () => 'uuid' }));
 
 describe('Collection actions', () => {
 	const { now } = Date;

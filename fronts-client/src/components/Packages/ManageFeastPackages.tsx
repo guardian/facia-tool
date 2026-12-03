@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Prompt } from 'react-router-dom';
-import v4 from 'uuid/v4';
+import { v4 } from 'uuid';
 import { styled } from 'constants/theme';
 import { RecipeSearchContainer } from 'components/feed/RecipeSearchContainer';
 import notifications from 'services/notifications';

@@ -14,7 +14,7 @@ import {
 	CAPIAtomInteractive,
 } from 'services/capiQuery';
 
-jest.mock('uuid/v4', () => () => 'uuid');
+jest.mock('uuid', () => ({ v4: () => 'uuid' }));
 
 describe('utils/snap', () => {
 	const localNow = Date.now;

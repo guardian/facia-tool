@@ -1,5 +1,5 @@
 import { createType, build } from 'normalise-with-fields';
-import v4 from 'uuid/v4';
+import { v4 } from 'uuid';
 import { postProcessCard, supportingArticles } from 'util/schema';
 import { Card } from 'types/Collection';
 

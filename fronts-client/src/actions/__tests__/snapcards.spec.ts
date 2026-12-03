@@ -18,7 +18,7 @@ import { startOptionsModal } from 'actions/OptionsModal';
 import noop from 'lodash/noop';
 import { hasWhitelistedParams } from 'util/url';
 
-jest.mock('uuid/v4', () => () => 'card1');
+jest.mock('uuid', () => ({ v4: () => 'card1' }));
 const middlewares = [thunk];
 const mockStore = configureMockStore(middlewares);
 const idDrop = (id: string): RefDrop => ({ type: 'REF', data: id });

@@ -14,7 +14,7 @@ import configureStore from '../../util/configureStore';
 import { Dispatch } from '../../types/Store';
 import fetchMock from 'fetch-mock';
 
-jest.mock('uuid/v4', () => () => 'uuid');
+jest.mock('uuid', () => ({ v4: () => 'uuid' }));
 
 describe('Editions actions', () => {
 	const { now } = Date;

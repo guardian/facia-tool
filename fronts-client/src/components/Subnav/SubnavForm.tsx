@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { css } from '@emotion/react';
-import v4 from 'uuid/v4';
+import { v4 } from 'uuid';
 import {
 	DragDropContext,
 	Draggable,

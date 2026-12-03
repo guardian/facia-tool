@@ -2,11 +2,16 @@ module.exports = {
   moduleFileExtensions: ['ts', 'tsx', 'js'],
   testEnvironment: 'jsdom',
   transform: {
+    // sanitize-html's dependencies are ESM-only, so they need converting to CommonJS.
+    '/node_modules/(htmlparser2|entities|domhandler|domutils|domelementtype|dom-serializer)/.+\\.js$': [
+      'babel-jest',
+      { presets: [['@babel/preset-env', { targets: { node: 'current' } }]] },
+    ],
     '^.+\\.(ts|tsx|js)$': 'ts-jest',
   },
   testMatch: ['<rootDir>/src/**/*.spec.+(ts|tsx|js)'],
   transformIgnorePatterns: [
-    '<rootDir>/node_modules/(?!(panda-session|grid-util-js)/)',
+    '<rootDir>/node_modules/(?!(panda-session|grid-util-js|htmlparser2|entities|domhandler|domutils|domelementtype|dom-serializer)/)',
   ],
   setupFiles: ['./config/setupTest.js'],
   moduleDirectories: ['<rootDir>/src', 'node_modules'],

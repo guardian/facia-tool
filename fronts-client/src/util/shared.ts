@@ -9,7 +9,7 @@ import type { State } from 'types/State';
 
 import { normalize, denormalize } from './schema';
 import { CollectionConfig } from 'types/FaciaApi';
-import v4 from 'uuid/v4';
+import { v4 } from 'uuid';
 import keyBy from 'lodash/keyBy';
 import sortBy from 'lodash/sortBy';
 import compact from 'lodash/compact';

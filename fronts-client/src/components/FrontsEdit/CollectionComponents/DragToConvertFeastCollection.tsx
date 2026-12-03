@@ -3,7 +3,7 @@ import { DraggingArticleComponent } from './ArticleDrag';
 import { DragToAdd } from './DragToAdd';
 import { Card } from '../../../types/Collection';
 import { CardTypesMap } from '../../../constants/cardTypes';
-import v4 from 'uuid/v4';
+import { v4 } from 'uuid';
 import { handleDragStartForCard } from '../../../util/dragAndDrop';
 import { useSelector } from 'react-redux';
 import { selectors as collectionSelectors } from '../../../bundles/collectionsBundle';
