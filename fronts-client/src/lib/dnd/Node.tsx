@@ -1,6 +1,7 @@
 import React from 'react';
 import { PathConsumer, Parent } from './AddParentInfo';
 import { CARD_TYPE, TRANSFER_TYPE } from './constants';
+import { measureToNextPaint } from 'services/perfTelemetry';
 
 interface ChildrenProps {
 	draggable: true;
@@ -68,6 +69,7 @@ class Node<T> extends React.Component<Props<T>> {
 			);
 		}
 		const { parents, type, id, index, data, dropType } = this.props;
+		measureToNextPaint('drag_start', { sourceType: type });
 		e.dataTransfer.setData(
 			TRANSFER_TYPE,
 			JSON.stringify({ parents, type, id, index, data, forceClone }),
