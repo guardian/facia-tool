@@ -160,10 +160,10 @@ export class FaciaToolCloudFrontWaf extends GuStack {
 			},
 			rules: [
 				managedRule('AWSManagedRulesAdminProtectionRuleSet', 1, {
-					count: {},
+					none: {},
 				}),
 				managedRule('AWSManagedRulesAmazonIpReputationList', 2, {
-					count: {},
+					none: {},
 				}),
 				managedRule('AWSManagedRulesAnonymousIpList', 3, { count: {} }),
 				managedRule('AWSManagedRulesCommonRuleSet', 4, { count: {} }, [
@@ -176,10 +176,10 @@ export class FaciaToolCloudFrontWaf extends GuStack {
 					'CrossSiteScripting_BODY',
 				]),
 				managedRule('AWSManagedRulesKnownBadInputsRuleSet', 5, {
-					count: {},
+					none: {},
 				}),
 				managedRule('AWSManagedRulesLinuxRuleSet', 6, { count: {} }),
-				managedRule('AWSManagedRulesUnixRuleSet', 7, { count: {} }),
+				managedRule('AWSManagedRulesUnixRuleSet', 7, { none: {} }),
 				labelHeaderRule(
 					'AWS-AWSManagedRulesAdminProtectionRuleSet-Header',
 					8,

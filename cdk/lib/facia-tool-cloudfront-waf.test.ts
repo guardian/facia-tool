@@ -33,8 +33,15 @@ const editorialEndpoints = {
 };
 
 describe('The FaciaToolCloudFrontWaf stack', () => {
+	const managedRuleSetsToBlock = [
+		'AWS-AWSManagedRulesAdminProtectionRuleSet',
+		'AWS-AWSManagedRulesAmazonIpReputationList',
+		'AWS-AWSManagedRulesKnownBadInputsRuleSet',
+		'AWS-AWSManagedRulesUnixRuleSet',
+	];
+
 	it.each(['CODE', 'PROD'])(
-		'creates a COUNT-only %s CloudFront WAF and reports its ARN',
+		'enables selected managed rule sets in the %s CloudFront WAF and reports its ARN',
 		(stage) => {
 			const app = new App();
 			const stack = new FaciaToolCloudFrontWaf(
@@ -76,7 +83,11 @@ describe('The FaciaToolCloudFrontWaf stack', () => {
 							Name: name,
 							Priority: index + 1,
 							...(index < 7
-								? { OverrideAction: { Count: {} } }
+								? {
+										OverrideAction: managedRuleSetsToBlock.includes(name)
+											? { None: {} }
+											: { Count: {} },
+									}
 								: { Action: { Count: Match.anyValue() } }),
 						}),
 					),
