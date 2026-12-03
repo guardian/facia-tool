@@ -34,7 +34,7 @@ const editorialEndpoints = {
 
 describe('The FaciaToolCloudFrontWaf stack', () => {
 	it.each(['CODE', 'PROD'])(
-		'creates a COUNT-only %s CloudFront WAF and reports its ARN',
+		'enables the Linux managed group in the %s CloudFront WAF and reports its ARN',
 		(stage) => {
 			const app = new App();
 			const stack = new FaciaToolCloudFrontWaf(
@@ -75,7 +75,9 @@ describe('The FaciaToolCloudFrontWaf stack', () => {
 						Match.objectLike({
 							Name: name,
 							Priority: index + 1,
-							...(index < 7
+							...(name === 'AWS-AWSManagedRulesLinuxRuleSet'
+								? { OverrideAction: { None: {} } }
+								: index < 7
 								? { OverrideAction: { Count: {} } }
 								: { Action: { Count: Match.anyValue() } }),
 						}),
