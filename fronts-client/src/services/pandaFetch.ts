@@ -1,6 +1,7 @@
 import { reEstablishSession } from 'panda-session';
 import notifications from './notifications';
 import Raven from 'raven-js';
+import { record } from './perfTelemetry';
 
 const reauthUrl = '/login/status';
 const reauthErrorMessage =
@@ -90,4 +91,31 @@ function isError(possibleError: any): possibleError is Error {
 	return possibleError != undefined && possibleError.message !== undefined;
 }
 
-export default (url: string, body: RequestInit = {}) => pandaFetch(url, body);
+// Ids are replaced so that requests to the same endpoint group together in the logs.
+const toUrlPattern = (url: string) =>
+	url
+		.split('?')[0]
+		.replace(/\/([0-9a-f-]{8,}|\d+)(?=\/|$)/gi, '/:id')
+		.split('/')
+		.slice(0, 5)
+		.join('/');
+
+export default async (url: string, body: RequestInit = {}) => {
+	const start = performance.now();
+	let status: number | string = 'error';
+	try {
+		const response = await pandaFetch(url, body);
+		status = response.status;
+		return response;
+	} catch (e) {
+		status = (e as Response).status || 'error';
+		throw e;
+	} finally {
+		record('api_request', {
+			urlPattern: toUrlPattern(url),
+			method: body.method || 'GET',
+			status,
+			durationMs: Math.round(performance.now() - start),
+		});
+	}
+};
