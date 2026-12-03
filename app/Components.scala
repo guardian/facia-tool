@@ -163,6 +163,7 @@ class AppComponents(context: Context, val config: ApplicationConfiguration)
     new FrontController(acl, structuredLogger, updateManager, press, this)
   val pandaAuth = new PandaAuthController(this)
   val status = new StatusController(this)
+  val perf = new PerfController(this)
   val thumbnail = new ThumbnailController(containerThumbnails, this)
   val troubleshoot = new TroubleshootController(this)
   val v1Assets = new V1Assets(assets, this)
@@ -218,7 +219,8 @@ class AppComponents(context: Context, val config: ApplicationConfiguration)
     gridProxy,
     editions,
     packages,
-    customSubnav
+    customSubnav,
+    perf
   )
 
   override lazy val httpFilters = Seq(
