@@ -187,7 +187,7 @@ export class FaciaToolCloudFrontWaf extends GuStack {
 				managedRule('AWSManagedRulesKnownBadInputsRuleSet', 5, {
 					none: {},
 				}),
-				managedRule('AWSManagedRulesLinuxRuleSet', 6, { count: {} }),
+				managedRule('AWSManagedRulesLinuxRuleSet', 6, { none: {} }),
 				managedRule('AWSManagedRulesUnixRuleSet', 7, { none: {} }, [], {
 					scopeDownStatement: {
 						notStatement: { statement: editorialXssEndpoints },
