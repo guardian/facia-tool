@@ -19,6 +19,7 @@ import { initialiseCollectionsForFront } from 'actions/Collections';
 import { createSelectCollectionsWhichAreAlsoOnOtherFronts } from 'selectors/frontsSelectors';
 import { CollectionsWhichAreAlsoOnOtherFronts } from 'types/Collection';
 import { selectFront } from 'selectors/shared';
+import PerfProfiler from 'components/util/PerfProfiler';
 
 const CollectionContainer = styled.div`
 	position: relative;
@@ -409,26 +410,28 @@ class FrontContent extends React.Component<FrontProps, FrontState> {
 										(this.collectionElements[collectionId] = ref)
 									}
 								>
-									<Collection
-										id={collectionId}
-										frontId={this.props.id}
-										priority={front.priority}
-										browsingStage={this.props.browsingStage}
-										collectionsWhichAreAlsoOnOtherFronts={
-											this.props.collectionsWhichAreAlsoOnOtherFronts
-										}
-										handleInsert={this.handleInsert}
-										handleMove={this.handleMove}
-										size={
-											width && width > 750
-												? 'wide'
-												: width && width > 500
-													? 'default'
-													: 'medium'
-										}
-										selectCard={this.onSelectCard}
-										handleArticleFocus={this.props.handleArticleFocus}
-									/>
+									<PerfProfiler id="collection">
+										<Collection
+											id={collectionId}
+											frontId={this.props.id}
+											priority={front.priority}
+											browsingStage={this.props.browsingStage}
+											collectionsWhichAreAlsoOnOtherFronts={
+												this.props.collectionsWhichAreAlsoOnOtherFronts
+											}
+											handleInsert={this.handleInsert}
+											handleMove={this.handleMove}
+											size={
+												width && width > 750
+													? 'wide'
+													: width && width > 500
+														? 'default'
+														: 'medium'
+											}
+											selectCard={this.onSelectCard}
+											handleArticleFocus={this.props.handleArticleFocus}
+										/>
+									</PerfProfiler>
 								</CollectionContainer>
 							))}
 						</DragAndDropRoot>

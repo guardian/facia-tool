@@ -6,6 +6,7 @@ import AddParentInfo, { PathConsumer, Parent } from './AddParentInfo';
 import { TRANSFER_TYPE, NO_STORE_ERROR } from './constants';
 import DropZone from './DropZone';
 import { Group } from 'types/Collection';
+import { measureToNextPaint } from 'services/perfTelemetry';
 
 interface PosSpec {
 	type: string;
@@ -183,6 +184,7 @@ class Level<T> extends React.Component<Props<T>, State> {
 		}
 
 		e.preventDefault();
+		measureToNextPaint('drop', { targetType: this.props.parentType });
 
 		const { onMove = () => null, onDrop = () => null } = this.props;
 		const af = e.dataTransfer.getData(TRANSFER_TYPE);
