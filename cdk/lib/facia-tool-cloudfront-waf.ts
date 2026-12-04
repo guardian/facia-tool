@@ -112,22 +112,18 @@ const editorialXssEndpoints: CfnWebACL.StatementProperty = {
 		].map(([method, path]) => ({
 			andStatement: {
 				statements: [
-					{
-						byteMatchStatement: {
-							fieldToMatch: { method: {} },
-							positionalConstraint: 'EXACTLY',
-							searchString: method,
-							textTransformations: [{ priority: 0, type: 'NONE' }],
-						},
-					},
-					{
-						byteMatchStatement: {
-							fieldToMatch: { uriPath: {} },
-							positionalConstraint: 'EXACTLY',
-							searchString: path,
-							textTransformations: [{ priority: 0, type: 'NONE' }],
-						},
-					},
+					{ byteMatchStatement: {
+						fieldToMatch: { method: {} },
+						positionalConstraint: 'EXACTLY',
+						searchString: method,
+						textTransformations: [{ priority: 0, type: 'NONE' }],
+					} },
+					{ byteMatchStatement: {
+						fieldToMatch: { uriPath: {} },
+						positionalConstraint: 'EXACTLY',
+						searchString: path,
+						textTransformations: [{ priority: 0, type: 'NONE' }],
+					} },
 				],
 			},
 		})),
