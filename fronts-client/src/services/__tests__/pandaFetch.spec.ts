@@ -43,3 +43,16 @@ describe('pandaFetch', () => {
 		expect(res.status).toBe(500);
 	});
 });
+
+describe('toUrlPattern', () => {
+	const { toUrlPattern } = require('../pandaFetch');
+
+	it('groups front and collection routes by endpoint', () => {
+		expect(toUrlPattern('/front/lastmodified/uk?x=1')).toBe(
+			'/front/lastmodified/:id',
+		);
+		expect(toUrlPattern('/collection/publish/au/commentisfree')).toBe(
+			'/collection/publish/:id',
+		);
+	});
+});

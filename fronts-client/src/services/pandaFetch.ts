@@ -92,9 +92,14 @@ function isError(possibleError: any): possibleError is Error {
 }
 
 // Ids are replaced so that requests to the same endpoint group together in the logs.
-const toUrlPattern = (url: string) =>
+// Front and collection ids are not numeric or hex, so these routes are listed explicitly.
+export const toUrlPattern = (url: string) =>
 	url
 		.split('?')[0]
+		.replace(
+			/^\/(front\/lastmodified|collection\/publish|collection\/v2Discard)\/.+/,
+			'/$1/:id',
+		)
 		.replace(/\/([0-9a-f-]{8,}|\d+)(?=\/|$)/gi, '/:id')
 		.split('/')
 		.slice(0, 5)
