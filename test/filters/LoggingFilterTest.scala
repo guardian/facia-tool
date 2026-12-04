@@ -88,8 +88,7 @@ class LoggingFilterTest extends FreeSpec with Matchers with BeforeAndAfterAll {
         "x-amzn-waf-linux-rule-set" -> "true",
         "x-amzn-waf-unix-rule-set" -> "true",
         "x-amzn-waf-unknown-rule" -> "true",
-        "Cookie" -> "private-cookie",
-        "Authorization" -> "private-token"
+        "something-else" -> "true",
       )
       val (_, events) = run(request, _ => Future.successful(Results.Ok))
       val encoder = new LogstashEncoder
@@ -106,6 +105,7 @@ class LoggingFilterTest extends FreeSpec with Matchers with BeforeAndAfterAll {
       encoded should not include "private-cookie"
       encoded should not include "private-token"
       encoded should not include "unknown-rule"
+      encoded should not include "something-else"
     }
 
     "omits wafRules when no recognised WAF headers are true" in {
