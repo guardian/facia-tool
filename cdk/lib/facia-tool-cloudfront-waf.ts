@@ -190,36 +190,12 @@ export class FaciaToolCloudFrontWaf extends GuStack {
 					},
 				}),
 				labelHeaderRule(
-					'AWS-AWSManagedRulesAdminProtectionRuleSet-Header',
-					8,
-					'admin-protection-rule-set',
-					'awswaf:managed:aws:admin-protection:',
-				),
-				labelHeaderRule(
-					'AWS-AWSManagedRulesAmazonIpReputationList-Header',
-					9,
-					'amazon-ip-reputation-list',
-					'awswaf:managed:aws:amazon-ip-list:',
-				),
-				labelHeaderRule(
 					'AWS-AWSManagedRulesAnonymousIpList-Header',
 					10,
 					'anonymous-ip-list',
 					'awswaf:managed:aws:anonymous-ip-list:',
 				),
 				commonRuleSetHeader,
-				labelHeaderRule(
-					'AWS-AWSManagedRulesKnownBadInputsRuleSet-Header',
-					12,
-					'known-bad-inputs-rule-set',
-					'awswaf:managed:aws:known-bad-inputs:',
-				),
-				labelHeaderRule(
-					'AWS-AWSManagedRulesLinuxRuleSet-Header',
-					13,
-					'linux-rule-set',
-					'awswaf:managed:aws:linux-os:',
-				),
 				{
 					name: 'BodyXssWithoutIframe',
 					priority: 15,
