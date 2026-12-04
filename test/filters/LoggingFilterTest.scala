@@ -82,7 +82,11 @@ class LoggingFilterTest extends FreeSpec with Matchers with BeforeAndAfterAll {
       val request = FakeRequest("GET", "/").withHeaders(
         "X-Amzn-Waf-Common-Rule-Set" -> "true",
         "x-amzn-waf-anonymous-ip-list" -> "true",
-        "x-amzn-waf-linux-rule-set" -> "false",
+        "x-amzn-waf-admin-protection-rule-set" -> "true",
+        "x-amzn-waf-amazon-ip-reputation-list" -> "true",
+        "x-amzn-waf-known-bad-inputs-rule-set" -> "true",
+        "x-amzn-waf-linux-rule-set" -> "true",
+        "x-amzn-waf-unix-rule-set" -> "true",
         "x-amzn-waf-unknown-rule" -> "true",
         "Cookie" -> "private-cookie",
         "Authorization" -> "private-token"
@@ -96,7 +100,8 @@ class LoggingFilterTest extends FreeSpec with Matchers with BeforeAndAfterAll {
 
       (Json.parse(encoded) \ "wafRules").as[Seq[String]] shouldBe Seq(
         "anonymous-ip-list",
-        "common-rule-set"
+        "common-rule-set",
+        "unix-rule-set"
       )
       encoded should not include "private-cookie"
       encoded should not include "private-token"
@@ -107,6 +112,19 @@ class LoggingFilterTest extends FreeSpec with Matchers with BeforeAndAfterAll {
       val (_, events) = run(
         FakeRequest("GET", "/")
           .withHeaders("x-amzn-waf-common-rule-set" -> "false"),
+        _ => Future.successful(Results.Ok)
+      )
+      events.head.getMarkerList.get(0).toString should not include "wafRules"
+    }
+
+    "omits wafRules for headers from blocking managed groups" in {
+      val (_, events) = run(
+        FakeRequest("GET", "/").withHeaders(
+          "x-amzn-waf-admin-protection-rule-set" -> "true",
+          "x-amzn-waf-amazon-ip-reputation-list" -> "true",
+          "x-amzn-waf-known-bad-inputs-rule-set" -> "true",
+          "x-amzn-waf-linux-rule-set" -> "true"
+        ),
         _ => Future.successful(Results.Ok)
       )
       events.head.getMarkerList.get(0).toString should not include "wafRules"
