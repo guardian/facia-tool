@@ -55,7 +55,7 @@ describe('The FaciaToolCloudFrontWaf stack', () => {
 				},
 			);
 			const template = Template.fromStack(stack);
-			const ruleNames = [
+			const rules = [
 				'AWS-AWSManagedRulesAdminProtectionRuleSet',
 				'AWS-AWSManagedRulesAmazonIpReputationList',
 				'AWS-AWSManagedRulesAnonymousIpList',
@@ -63,27 +63,21 @@ describe('The FaciaToolCloudFrontWaf stack', () => {
 				'AWS-AWSManagedRulesKnownBadInputsRuleSet',
 				'AWS-AWSManagedRulesLinuxRuleSet',
 				'AWS-AWSManagedRulesUnixRuleSet',
-				'AWS-AWSManagedRulesAdminProtectionRuleSet-Header',
-				'AWS-AWSManagedRulesAmazonIpReputationList-Header',
 				'AWS-AWSManagedRulesAnonymousIpList-Header',
 				'AWS-AWSManagedRulesCommonRuleSet-Header',
-				'AWS-AWSManagedRulesKnownBadInputsRuleSet-Header',
-				'AWS-AWSManagedRulesLinuxRuleSet-Header',
 				'BodyXssWithoutIframe',
 				'ManagedBodyXssOtherPaths',
 				'AWS-AWSManagedRulesUnixRuleSet-Editorial',
 				'AWS-AWSManagedRulesUnixRuleSet-Header',
-			];
-			const priorities = [
-				1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 17, 18,
-			];
+			] as const;
+			const priorities = [1, 2, 3, 4, 5, 6, 7, 10, 11, 15, 16, 17, 18];
 
 			template.hasResourceProperties('AWS::WAFv2::WebACL', {
 				Name: `Facia-${stage}-WAF`,
 				Scope: 'CLOUDFRONT',
 				DefaultAction: { Allow: {} },
 				Rules: Match.arrayEquals(
-					ruleNames.map((name, index) =>
+					rules.map((name, index) =>
 						Match.objectLike({
 							Name: name,
 							Priority: priorities[index],
@@ -150,6 +144,46 @@ describe('The FaciaToolCloudFrontWaf stack', () => {
 				]),
 			});
 			template.hasOutput('WebAclArn', {});
+			template.hasResourceProperties('AWS::WAFv2::WebACL', {
+				Rules: Match.arrayWith([
+					Match.objectLike({
+						Name: 'AWS-AWSManagedRulesAnonymousIpList-Header',
+						Action: {
+							Count: {
+								CustomRequestHandling: {
+									InsertHeaders: [{ Name: 'anonymous-ip-list', Value: 'true' }],
+								},
+							},
+						},
+						Statement: {
+							LabelMatchStatement: {
+								Key: 'awswaf:managed:aws:anonymous-ip-list:',
+								Scope: 'NAMESPACE',
+							},
+						},
+					}),
+					Match.objectLike({
+						Name: 'AWS-AWSManagedRulesCommonRuleSet-Header',
+						Action: {
+							Count: {
+								CustomRequestHandling: {
+									InsertHeaders: [{ Name: 'common-rule-set', Value: 'true' }],
+								},
+							},
+						},
+					}),
+					Match.objectLike({
+						Name: 'AWS-AWSManagedRulesUnixRuleSet-Header',
+						Action: {
+							Count: {
+								CustomRequestHandling: {
+									InsertHeaders: [{ Name: 'unix-rule-set', Value: 'true' }],
+								},
+							},
+						},
+					}),
+				]),
+			});
 		},
 	);
 

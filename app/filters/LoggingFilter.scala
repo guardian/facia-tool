@@ -14,12 +14,8 @@ import net.logstash.logback.marker.Markers.appendEntries
 object LoggingFilter {
   val requestIdHeader = "X-Request-Id"
   val wafRuleHeaders = Seq(
-    "admin-protection-rule-set",
-    "amazon-ip-reputation-list",
     "anonymous-ip-list",
     "common-rule-set",
-    "known-bad-inputs-rule-set",
-    "linux-rule-set",
     "unix-rule-set"
   )
 }
