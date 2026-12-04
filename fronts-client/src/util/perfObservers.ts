@@ -16,6 +16,24 @@ const observe = (
 
 const round = (value: number) => Math.round(value);
 
+// Browsers paint less often during a native drag, so nearly every dragover is
+// slow without the app being at fault. They are summarised once per drag
+// rather than recorded individually, along with the long tasks seen meanwhile.
+type DragSummary = {
+	slowEvents: number;
+	maxDurationMs: number;
+	maxProcessingMs: number;
+	longTasks: number;
+};
+let drag: DragSummary | undefined;
+
+const flushDragSummary = () => {
+	if (drag) {
+		record('drag_summary', drag);
+		drag = undefined;
+	}
+};
+
 /**
  * Long tasks and long animation frames show main-thread blocking, and event
  * timing entries give the input-to-next-paint latency that INP is based on.
@@ -25,9 +43,14 @@ const startPerfObservers = () => {
 		return;
 	}
 
-	observe('longtask', (entry) =>
-		record('long_task', { durationMs: round(entry.duration) }),
-	);
+	observe('longtask', (entry) => {
+		if (drag) {
+			drag.longTasks++;
+		}
+		record('long_task', { durationMs: round(entry.duration) });
+	});
+
+	document.addEventListener('dragend', flushDragSummary);
 
 	// Chrome only. The scripts give us the source of the blocking work.
 	observe('long-animation-frame', (entry) => {
@@ -43,13 +66,28 @@ const startPerfObservers = () => {
 
 	observe(
 		'event',
-		(entry) =>
+		(entry) => {
+			const durationMs = round(entry.duration);
+			const processingMs = round(entry.processingEnd - entry.processingStart);
+			if (entry.name === 'dragover') {
+				drag = drag || {
+					slowEvents: 0,
+					maxDurationMs: 0,
+					maxProcessingMs: 0,
+					longTasks: 0,
+				};
+				drag.slowEvents++;
+				drag.maxDurationMs = Math.max(drag.maxDurationMs, durationMs);
+				drag.maxProcessingMs = Math.max(drag.maxProcessingMs, processingMs);
+				return;
+			}
 			record('slow_event', {
 				eventName: entry.name,
-				durationMs: round(entry.duration),
-				processingMs: round(entry.processingEnd - entry.processingStart),
+				durationMs,
+				processingMs,
 				target: entry.target && entry.target.nodeName,
-			}),
+			});
+		},
 		{ durationThreshold: 100 },
 	);
 
