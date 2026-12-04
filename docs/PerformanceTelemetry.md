@@ -20,7 +20,8 @@ Every record has `type`, `sessionId` and `ts`, plus `openFronts`, `clipboardCard
 | `action_summary` | Per action type every 30s | `actionType`, `count`, `totalMs`, `maxMs` |
 | `slow_render` | React commits over 16ms (`PerfProfiler`, which needs the React profiling build that `vite.config.mts` uses for production builds) | `component`, `phase`, `durationMs`, `baseDurationMs` |
 | `long_task`, `long_animation_frame` | `util/perfObservers.ts` (the latter is Chrome only) | `durationMs`, `blockingMs`, `scriptSource`, `scriptFunction`, `invoker` |
-| `slow_event` | Input events over 100ms | `eventName`, `durationMs`, `processingMs`, `target` |
+| `slow_event` | Input events over 100ms, except `dragover` | `eventName`, `durationMs`, `processingMs`, `target` |
+| `drag_summary` | One per drag, sent when the drag ends. Browsers paint less often during a drag, so `dragover` events are summarised instead of recorded one by one. A high `slowEvents` with `maxProcessingMs` near 0 and no `longTasks` points to the browser rather than the app | `slowEvents`, `maxDurationMs`, `maxProcessingMs`, `longTasks` |
 | `lcp` | Largest contentful paint | `durationMs` |
 | `drag_start`, `drop` | Drag and drop, until the next paint | `sourceType` or `targetType`, `durationMs` |
 | `api_request` | `pandaFetch` | `urlPattern`, `method`, `status`, `durationMs` |
