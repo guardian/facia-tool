@@ -5,6 +5,7 @@ import { createBrowserHistory } from 'history';
 import { routerMiddleware, push } from 'react-router-redux';
 
 import rootReducer from 'reducers/rootReducer';
+import perfMiddleware from './perfMiddleware';
 import {
 	updateStateFromUrlChange,
 	persistCollectionOnEdit,
@@ -22,6 +23,7 @@ export default function configureStore(
 	const reducer = enableBatching(rootReducer);
 	const middleware = compose(
 		applyMiddleware(
+			perfMiddleware,
 			thunkMiddleware,
 			updateStateFromUrlChange,
 			router,
