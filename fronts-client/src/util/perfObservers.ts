@@ -16,9 +16,11 @@ const observe = (
 
 const round = (value: number) => Math.round(value);
 
-// Browsers paint less often during a native drag, so nearly every dragover is
-// slow without the app being at fault. They are summarised once per drag
-// rather than recorded individually, along with the long tasks seen meanwhile.
+// Browsers paint less often during a native drag, so nearly every dragover,
+// dragenter and dragleave event is slow without the app being at fault. They
+// are summarised once per drag rather than recorded individually, along with
+// the long tasks seen meanwhile.
+const DRAG_EVENTS = ['dragover', 'dragenter', 'dragleave'];
 type DragSummary = {
 	slowEvents: number;
 	maxDurationMs: number;
@@ -69,7 +71,7 @@ const startPerfObservers = () => {
 		(entry) => {
 			const durationMs = round(entry.duration);
 			const processingMs = round(entry.processingEnd - entry.processingStart);
-			if (entry.name === 'dragover') {
+			if (DRAG_EVENTS.includes(entry.name)) {
 				drag = drag || {
 					slowEvents: 0,
 					maxDurationMs: 0,
