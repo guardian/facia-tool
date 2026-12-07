@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { Given, Then, When, expect } from "./fixtures.js";
+import { Given, Then, When, expect, feedItem } from "./fixtures.js";
 
 // Mirrors the hard-coded list in fronts-client/src/constants/eventGraphics.ts.
 const eventGraphicTitles = [
@@ -9,8 +9,6 @@ const eventGraphicTitles = [
 const eventGraphicKind = "Election Tracker";
 
 const feedTypeFilter = (page: Page) => page.getByLabel("Filter by type:");
-const feedItem = (page: Page, text: string) =>
-  page.getByTestId("feed-item").filter({ hasText: text });
 const clipboardToggle = (page: Page) =>
   page.getByLabel("Clipboard", { exact: true });
 const feedHeaderLogo = (page: Page) =>
@@ -122,24 +120,6 @@ Then(
     ).toBeVisible();
   },
 );
-
-When(
-  "I hover over the event graphic {string}",
-  async ({ page }, title: string) => {
-    await feedItem(page, title).hover();
-  },
-);
-
-Then("I should not see a View action for it", async ({ page }) => {
-  const hovered = page.locator('[data-testid="feed-item"]:hover');
-  await expect(
-    hovered.getByTestId("add-to-clipboard-hover-button"),
-  ).toBeVisible();
-  // The View action is the only link among the hover actions for event graphics.
-  await expect(
-    hovered.getByTestId("hover-actions-wrapper").getByRole("link"),
-  ).toHaveCount(0);
-});
 
 Given("the clipboard is closed", async ({ page }) => {
   const clipboard = page.getByTestId("clipboard-wrapper");

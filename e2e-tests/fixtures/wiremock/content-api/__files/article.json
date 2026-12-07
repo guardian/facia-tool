@@ -9,6 +9,8 @@
       "webUrl": "https://www.theguardian.com/e2e/article",
       "apiUrl": "https://content.guardianapis.com/e2e/article",
       "isHosted": false,
+      "tags": [],
+      "references": [],
       "fields": {
         "headline": "Synthetic E2E article",
         "trailText": "Synthetic content used only by the local test stack",
