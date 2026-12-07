@@ -10,14 +10,19 @@ const managedRule = (
 	priority: number,
 	overrideAction: CfnWebACL.OverrideActionProperty,
 	excludedRules: string[] = [],
+	options: {
+		ruleName?: string;
+		scopeDownStatement?: CfnWebACL.StatementProperty;
+	} = {},
 ): CfnWebACL.RuleProperty => ({
-	name: `AWS-${name}`,
+	name: options.ruleName ?? `AWS-${name}`,
 	priority,
 	overrideAction,
 	statement: {
 		managedRuleGroupStatement: {
 			name,
 			vendorName: 'AWS',
+			scopeDownStatement: options.scopeDownStatement,
 			excludedRules: excludedRules.map((excludedName) => ({
 				name: excludedName,
 			})),
@@ -25,7 +30,7 @@ const managedRule = (
 	},
 	visibilityConfig: {
 		cloudWatchMetricsEnabled: true,
-		metricName: `AWS-${name}`,
+		metricName: options.ruleName ?? `AWS-${name}`,
 		sampledRequestsEnabled: false,
 	},
 });
@@ -160,10 +165,10 @@ export class FaciaToolCloudFrontWaf extends GuStack {
 			},
 			rules: [
 				managedRule('AWSManagedRulesAdminProtectionRuleSet', 1, {
-					count: {},
+					none: {},
 				}),
 				managedRule('AWSManagedRulesAmazonIpReputationList', 2, {
-					count: {},
+					none: {},
 				}),
 				managedRule('AWSManagedRulesAnonymousIpList', 3, { count: {} }),
 				managedRule('AWSManagedRulesCommonRuleSet', 4, { count: {} }, [
@@ -176,10 +181,14 @@ export class FaciaToolCloudFrontWaf extends GuStack {
 					'CrossSiteScripting_BODY',
 				]),
 				managedRule('AWSManagedRulesKnownBadInputsRuleSet', 5, {
-					count: {},
+					none: {},
 				}),
-				managedRule('AWSManagedRulesLinuxRuleSet', 6, { count: {} }),
-				managedRule('AWSManagedRulesUnixRuleSet', 7, { count: {} }),
+				managedRule('AWSManagedRulesLinuxRuleSet', 6, { none: {} }),
+				managedRule('AWSManagedRulesUnixRuleSet', 7, { none: {} }, [], {
+					scopeDownStatement: {
+						notStatement: { statement: editorialXssEndpoints },
+					},
+				}),
 				labelHeaderRule(
 					'AWS-AWSManagedRulesAdminProtectionRuleSet-Header',
 					8,
@@ -210,12 +219,6 @@ export class FaciaToolCloudFrontWaf extends GuStack {
 					13,
 					'linux-rule-set',
 					'awswaf:managed:aws:linux-os:',
-				),
-				labelHeaderRule(
-					'AWS-AWSManagedRulesUnixRuleSet-Header',
-					14,
-					'unix-rule-set',
-					'awswaf:managed:aws:posix-os:',
 				),
 				{
 					name: 'BodyXssWithoutIframe',
@@ -259,7 +262,7 @@ export class FaciaToolCloudFrontWaf extends GuStack {
 				{
 					name: 'ManagedBodyXssOtherPaths',
 					priority: 16,
-					action: { count: {} },
+					action: { block: {} },
 					statement: {
 						andStatement: {
 							statements: [
@@ -279,6 +282,16 @@ export class FaciaToolCloudFrontWaf extends GuStack {
 						sampledRequestsEnabled: false,
 					},
 				},
+				managedRule('AWSManagedRulesUnixRuleSet', 17, { count: {} }, [], {
+					ruleName: 'AWS-AWSManagedRulesUnixRuleSet-Editorial',
+					scopeDownStatement: editorialXssEndpoints,
+				}),
+				labelHeaderRule(
+					'AWS-AWSManagedRulesUnixRuleSet-Header',
+					18,
+					'unix-rule-set',
+					'awswaf:managed:aws:posix-os:',
+				),
 			],
 		});
 

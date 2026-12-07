@@ -9,11 +9,15 @@ module.exports = function (grunt) {
         color: grunt.option('color') !== false
     };
 
-    // Load config and plugins (using jit-grunt)
-    require('load-grunt-config')(grunt, {
-        configPath: require('path').join(process.cwd(), 'grunt-configs'),
-        data: options
+    // Each file in grunt-configs/ exports a function returning the config for the task of the same name
+    var configPath = require('path').join(process.cwd(), 'grunt-configs');
+    var config = {};
+    require('fs').readdirSync(configPath).forEach(function (file) {
+        config[file.replace(/\.js$/, '')] = require(require('path').join(configPath, file))(grunt, options);
     });
+    grunt.initConfig(config);
+
+    require('jit-grunt')(grunt, { cacheBust: 'grunt-cache-bust' });
 
     // Default task
     grunt.registerTask('default', function () {
