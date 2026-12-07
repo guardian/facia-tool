@@ -58,6 +58,15 @@ Then(
   },
 );
 
+Then(
+  "the feed article {string} should not show a video content indicator",
+  async ({ page }, title: string) => {
+    await expect(
+      feedItem(page, title).getByTitle("This media has video content."),
+    ).toHaveCount(0);
+  },
+);
+
 When("I hover over the feed item {string}", async ({ page }, title: string) => {
   await feedItem(page, title).getByRole("heading", { name: title }).hover();
 });

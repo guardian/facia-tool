@@ -14,9 +14,11 @@ Feature: Feed item actions and presentation
   # Evidence: fronts-client/src/components/feed/ArticleFeedItem.tsx lines 59-87
   # Evidence: fronts-client/src/services/faciaApi.ts lines 285-292
 
-  Scenario: An article with video content is marked as containing video
-    Given the feed contains the article "Synthetic E2E article"
-    Then the feed article "Synthetic E2E article" should show a video content indicator
+  Scenario: Only an article with video content is marked as containing video
+    Given the feed contains the article "Synthetic E2E video article"
+    And the feed contains the article "Synthetic E2E article"
+    Then the feed article "Synthetic E2E video article" should show a video content indicator
+    And the feed article "Synthetic E2E article" should not show a video content indicator
   # Evidence: fronts-client/src/components/feed/FeedItem.tsx lines 234-246
   # Evidence: fronts-client/src/components/feed/ArticleFeedItem.tsx lines 66-70
 
