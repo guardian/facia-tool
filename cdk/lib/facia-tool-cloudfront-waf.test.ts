@@ -33,8 +33,16 @@ const editorialEndpoints = {
 };
 
 describe('The FaciaToolCloudFrontWaf stack', () => {
+	const managedRuleSetsToBlock = [
+		'AWS-AWSManagedRulesLinuxRuleSet',
+		'AWS-AWSManagedRulesAdminProtectionRuleSet',
+		'AWS-AWSManagedRulesAmazonIpReputationList',
+		'AWS-AWSManagedRulesKnownBadInputsRuleSet',
+		'AWS-AWSManagedRulesUnixRuleSet',
+	];
+
 	it.each(['CODE', 'PROD'])(
-		'enables the Linux managed group in the %s CloudFront WAF and reports its ARN',
+		'enables selected managed rule sets in the %s CloudFront WAF and reports its ARN',
 		(stage) => {
 			const app = new App();
 			const stack = new FaciaToolCloudFrontWaf(
@@ -61,9 +69,13 @@ describe('The FaciaToolCloudFrontWaf stack', () => {
 				'AWS-AWSManagedRulesCommonRuleSet-Header',
 				'AWS-AWSManagedRulesKnownBadInputsRuleSet-Header',
 				'AWS-AWSManagedRulesLinuxRuleSet-Header',
-				'AWS-AWSManagedRulesUnixRuleSet-Header',
 				'BodyXssWithoutIframe',
 				'ManagedBodyXssOtherPaths',
+				'AWS-AWSManagedRulesUnixRuleSet-Editorial',
+				'AWS-AWSManagedRulesUnixRuleSet-Header',
+			];
+			const priorities = [
+				1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 17, 18,
 			];
 
 			template.hasResourceProperties('AWS::WAFv2::WebACL', {
@@ -74,12 +86,17 @@ describe('The FaciaToolCloudFrontWaf stack', () => {
 					ruleNames.map((name, index) =>
 						Match.objectLike({
 							Name: name,
-							Priority: index + 1,
-							...(name === 'AWS-AWSManagedRulesLinuxRuleSet'
-								? { OverrideAction: { None: {} } }
-								: index < 7
-								? { OverrideAction: { Count: {} } }
-								: { Action: { Count: Match.anyValue() } }),
+							Priority: priorities[index],
+							...(index < 7 ||
+							name === 'AWS-AWSManagedRulesUnixRuleSet-Editorial'
+								? {
+										OverrideAction: managedRuleSetsToBlock.includes(name)
+											? { None: {} }
+											: { Count: {} },
+									}
+								: name === 'ManagedBodyXssOtherPaths'
+									? { Action: { Block: {} } }
+									: { Action: { Count: Match.anyValue() } }),
 						}),
 					),
 				),
@@ -100,6 +117,34 @@ describe('The FaciaToolCloudFrontWaf stack', () => {
 									{ Name: 'CrossSiteScripting_BODY' },
 								],
 							},
+						},
+					}),
+				]),
+			});
+			template.hasResourceProperties('AWS::WAFv2::WebACL', {
+				Rules: Match.arrayWith([
+					Match.objectLike({
+						Name: 'AWS-AWSManagedRulesUnixRuleSet',
+						OverrideAction: { None: {} },
+						Statement: {
+							ManagedRuleGroupStatement: Match.objectLike({
+								Name: 'AWSManagedRulesUnixRuleSet',
+								VendorName: 'AWS',
+								ScopeDownStatement: {
+									NotStatement: { Statement: editorialEndpoints },
+								},
+							}),
+						},
+					}),
+					Match.objectLike({
+						Name: 'AWS-AWSManagedRulesUnixRuleSet-Editorial',
+						OverrideAction: { Count: {} },
+						Statement: {
+							ManagedRuleGroupStatement: Match.objectLike({
+								Name: 'AWSManagedRulesUnixRuleSet',
+								VendorName: 'AWS',
+								ScopeDownStatement: editorialEndpoints,
+							}),
 						},
 					}),
 				]),
@@ -160,7 +205,7 @@ describe('The FaciaToolCloudFrontWaf stack', () => {
 				{
 					Name: 'ManagedBodyXssOtherPaths',
 					Priority: 16,
-					Action: { Count: {} },
+					Action: { Block: {} },
 					Statement: {
 						AndStatement: {
 							Statements: [
