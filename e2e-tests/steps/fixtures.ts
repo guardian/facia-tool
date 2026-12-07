@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { createBdd, test as base } from "playwright-bdd";
 import {
   ACTIVE_STACK_FILE,
@@ -22,3 +22,6 @@ export const test = base.extend<Fixtures>({
 
 export const { Given, When, Then } = createBdd(test);
 export { expect };
+
+export const feedItem = (page: Page, title: string) =>
+  page.getByTestId("feed-item").filter({ hasText: title });

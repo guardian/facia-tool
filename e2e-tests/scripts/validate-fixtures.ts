@@ -213,14 +213,25 @@ try {
       throw new Error(`No fixture probe configured for ${mock.name}`);
     }
     const baseUrl = `http://${mock.container.getHost()}:${mock.container.getMappedPort(8080)}`;
-    const response = await fetch(`${baseUrl}${probe.path}`, {
-      method: probe.method,
-    });
-    const body = await response.text();
-    if (!response.ok || (probe.contains && !body.includes(probe.contains))) {
-      throw new Error(
-        `${mock.name} fixture probe failed with ${response.status}`,
-      );
+    const probes =
+      mock.name === "content-api"
+        ? [
+            probe,
+            {
+              method: "GET",
+              path: "/content/scheduled",
+              contains: "Synthetic E2E draft article",
+            },
+          ]
+        : [probe];
+    for (const { method, path, contains } of probes) {
+      const response = await fetch(`${baseUrl}${path}`, { method });
+      const body = await response.text();
+      if (!response.ok || (contains && !body.includes(contains))) {
+        throw new Error(
+          `${mock.name} fixture probe for ${path} failed with ${response.status}`,
+        );
+      }
     }
     const unmatched = (await fetch(
       `${baseUrl}/__admin/requests/unmatched`,
