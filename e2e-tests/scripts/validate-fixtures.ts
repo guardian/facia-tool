@@ -11,35 +11,35 @@ const credentials = {
 };
 const region = "eu-west-1";
 
-const mockProbes: Record<
-  string,
-  { method: "GET" | "POST"; path: string; contains?: string }
-> = {
-  "content-api": {
-    method: "GET",
-    path: "/search",
-    contains: "Synthetic E2E article",
-  },
-  ophan: { method: "GET", path: "/api/histogram", contains: "totalHits" },
-  recipes: { method: "GET", path: "/search", contains: "results" },
-  grid: { method: "GET", path: "/images/e2e-image", contains: "e2e-image" },
-  "mobile-notifications": {
-    method: "POST",
-    path: "/notifications",
-    contains: "accepted",
-  },
-  "pan-domain-auth": {
-    method: "GET",
-    path: "/oauthCallback",
-    contains: "unused-in-e2e",
-  },
-  video: { method: "GET", path: "/videos/e2e", contains: "e2e-video" },
-  telemetry: { method: "GET", path: "/guardian-tool-accessed" },
-  pinboard: {
-    method: "GET",
-    path: "/pinboard.loader.js",
-    contains: "guardianPinboardE2E",
-  },
+type Probe = { method: "GET" | "POST"; path: string; contains?: string };
+
+const mockProbes: Record<string, Probe[]> = {
+  "content-api": [
+    { method: "GET", path: "/search", contains: "Synthetic E2E article" },
+    {
+      method: "GET",
+      path: "/content/scheduled",
+      contains: "Synthetic E2E draft article",
+    },
+  ],
+  ophan: [{ method: "GET", path: "/api/histogram", contains: "totalHits" }],
+  recipes: [{ method: "GET", path: "/search", contains: "results" }],
+  grid: [{ method: "GET", path: "/images/e2e-image", contains: "e2e-image" }],
+  "mobile-notifications": [
+    { method: "POST", path: "/notifications", contains: "accepted" },
+  ],
+  "pan-domain-auth": [
+    { method: "GET", path: "/oauthCallback", contains: "unused-in-e2e" },
+  ],
+  video: [{ method: "GET", path: "/videos/e2e", contains: "e2e-video" }],
+  telemetry: [{ method: "GET", path: "/guardian-tool-accessed" }],
+  pinboard: [
+    {
+      method: "GET",
+      path: "/pinboard.loader.js",
+      contains: "guardianPinboardE2E",
+    },
+  ],
 };
 
 function dockerIds(args: string[]): string[] {
@@ -208,22 +208,11 @@ try {
 
   console.log("Checking WireMock routes and unmatched request journals");
   for (const mock of stack.mocks) {
-    const probe = mockProbes[mock.name];
-    if (!probe) {
+    const probes = mockProbes[mock.name];
+    if (!probes) {
       throw new Error(`No fixture probe configured for ${mock.name}`);
     }
     const baseUrl = `http://${mock.container.getHost()}:${mock.container.getMappedPort(8080)}`;
-    const probes =
-      mock.name === "content-api"
-        ? [
-            probe,
-            {
-              method: "GET",
-              path: "/content/scheduled",
-              contains: "Synthetic E2E draft article",
-            },
-          ]
-        : [probe];
     for (const { method, path, contains } of probes) {
       const response = await fetch(`${baseUrl}${path}`, { method });
       const body = await response.text();
