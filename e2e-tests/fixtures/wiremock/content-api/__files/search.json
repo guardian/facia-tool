@@ -2,7 +2,7 @@
   "response": {
     "status": "ok",
     "userTier": "internal",
-    "total": 1,
+    "total": 2,
     "startIndex": 1,
     "pageSize": 10,
     "currentPage": 1,
@@ -29,6 +29,34 @@
           }
         ],
         "references": [],
+        "fields": {
+          "headline": "Synthetic E2E article",
+          "byline": "Synthetic E2E author",
+          "trailText": "Synthetic content used only by the local test stack",
+          "thumbnail": "/assets/fronts-client-v2/favicon/favicon-32x32.png",
+          "secureThumbnail": "/assets/fronts-client-v2/favicon/favicon-32x32.png"
+        }
+      },
+      {
+        "id": "e2e/video-article",
+        "type": "article",
+        "sectionName": "Society",
+        "webPublicationDate": "2025-01-15T12:00:00Z",
+        "webTitle": "Synthetic E2E video article",
+        "webUrl": "https://www.theguardian.com/e2e/video-article",
+        "apiUrl": "https://content.guardianapis.com/e2e/video-article",
+        "isHosted": false,
+        "tags": [
+          {
+            "id": "tracking/audience/uk",
+            "type": "tracking",
+            "webTitle": "United Kingdom audience",
+            "webUrl": "https://www.theguardian.com/tracking/audience/uk",
+            "apiUrl": "https://content.guardianapis.com/tracking/audience/uk",
+            "references": []
+          }
+        ],
+        "references": [],
         "elements": [
           {
             "id": "e2e-video",
@@ -38,7 +66,7 @@
           }
         ],
         "fields": {
-          "headline": "Synthetic E2E article",
+          "headline": "Synthetic E2E video article",
           "byline": "Synthetic E2E author",
           "trailText": "Synthetic content used only by the local test stack",
           "thumbnail": "/assets/fronts-client-v2/favicon/favicon-32x32.png",
