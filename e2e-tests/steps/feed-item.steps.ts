@@ -1,18 +1,10 @@
-import type { Page } from "@playwright/test";
 import { Given, Then, When, expect } from "./fixtures.js";
 import { feedItem } from "./support/feed.js";
 
 import { clipboardAction, hoverActions, hoveredItem, hoverOverCard, ophanAction } from "./support/hover.js";
 
-const collectionDropZone = (page: Page, name: string) =>
-  page
-    .getByTestId("collection")
-    .filter({ has: page.getByTitle(name, { exact: true }) })
-    .getByTestId("drop-zone")
-    .filter({ hasText: "Place here" })
-    .first();
-const collectionDropIndicator = (page: Page, name: string) =>
-  collectionDropZone(page, name).locator(":scope > div");
+import { collectionDropIndicator, collectionDropZone } from "./support/collection.js";
+import { dragOver, inspectDrag } from "./support/dragAndDrop.js";
 
 Given(
   "the feed contains the article {string}",
@@ -140,25 +132,14 @@ When(
   async ({ page }, title: string, collection: string) => {
     const source = feedItem(page, title).getByRole("heading", { name: title });
     const target = collectionDropIndicator(page, collection);
-    await target.scrollIntoViewIfNeeded();
-    await source.hover();
-    const destination = await target.boundingBox();
-    if (!destination) {
-      throw new Error(`No visible drop zone in collection "${collection}"`);
-    }
-
-    const x = destination.x + destination.width / 2;
-    const y = destination.y + destination.height / 2;
-    await page.mouse.down();
-    await page.mouse.move(x, y, { steps: 10 });
-    await page.mouse.move(x + 1, y);
+    await dragOver(page, source, target);
   },
 );
 
 Then(
   "the {string} collection should show where the article can be placed",
   async ({ page }, collection: string) => {
-    try {
+    await inspectDrag(page, async () => {
       const dropZone = collectionDropZone(page, collection);
       await expect(
         dropZone.getByText("Place here", { exact: true }),
@@ -167,10 +148,6 @@ Then(
         "opacity",
         "1",
       );
-    } finally {
-      // Check the placement affordance without modifying the shared collection.
-      await page.keyboard.press("Escape");
-      await page.mouse.up();
-    }
+    });
   },
 );
