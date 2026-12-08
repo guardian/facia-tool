@@ -29,15 +29,6 @@ The existing step files define selectors and helpers inline, and several are dup
 | **0.12** | Split step files by area, not by feature file, so they match the page objects: `common.steps.ts` (stack, auth, navigation), `front.steps.ts`, `collection.steps.ts`, `feed.steps.ts` and `clipboard.steps.ts`. Keep names stable. | Step definitions are global in playwright-bdd, so file placement is only organisational. Do this last so earlier diffs stay reviewable. |
 | **0.13** | Document the conventions in `e2e-tests/README.md`: `support/` modules hold locators, `steps/` hold only wiring, one assertion per `Then`, and naming for test IDs. | Keeps phases 2 to 9 consistent. |
 
-### Test IDs worth adding in the client (do alongside 0.x if selectors prove brittle)
-
-These are in `fronts-client/src` and are small changes. Raise them as separate PRs so the refactor stays pure.
-
-- A stable test ID on the landing page lists and links, in `Home.tsx` (today the tests rely on heading and link text).
-- A test ID on the collection header and collection title, to replace `getByTitle(name)` in collection lookups.
-- A test ID on the card heading, so `getByRole("heading")` isn't ambiguous between feed and collection cards.
-- Existing IDs to reuse: `front-name`, `feed-item`, `collection`, `drop-zone`, `clipboard`, `clipboard-wrapper`, `hover-actions-wrapper`, `fronts-menu-button`, `fronts-menu-item`.
-
 ### Part 0 exit criteria
 
 - No selector is defined in more than one step file.
