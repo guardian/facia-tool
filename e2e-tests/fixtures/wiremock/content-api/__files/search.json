@@ -30,6 +30,7 @@
         ],
         "references": [],
         "fields": {
+          "internalPageCode": "100001",
           "headline": "Synthetic E2E article",
           "byline": "Synthetic E2E author",
           "trailText": "Synthetic content used only by the local test stack",
