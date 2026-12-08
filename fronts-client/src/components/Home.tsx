@@ -14,7 +14,9 @@ import type { State } from 'types/State';
 
 const renderPriority = (priority: string) => (
 	<li key={priority}>
-		<Link to={`/${priority}`}>{priority}</Link>
+		<Link data-testid="front-priority-link" to={`/${priority}`}>
+			{priority}
+		</Link>
 	</li>
 );
 const renderEditionPriority = (editionPriority: EditionPriority) => (
@@ -37,7 +39,9 @@ const Home = ({
 	return (
 		<HomeContainer>
 			<h3>Front priorities</h3>
-			<ul>{Object.keys(priorities).map(renderPriority)}</ul>
+			<ul data-testid="front-priorities">
+				{Object.keys(priorities).map(renderPriority)}
+			</ul>
 			<h3>Manage Editions app</h3>
 			<ul>
 				{!editEditionsIsPermitted

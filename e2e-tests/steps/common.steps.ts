@@ -1,5 +1,6 @@
 import { Given, Then, expect } from './fixtures.js';
 import { feedText } from './support/feed.js';
+import { frontPriorityLink } from './support/landing.js';
 import { editorialFrontUrl, landingUrl } from './support/urls.js';
 
 Given('the application stack is running', async ({ stack }) => {
@@ -27,7 +28,7 @@ Then('I should see the Front priorities navigation', async ({ page }) => {
 });
 
 Then('I should see a link to the editorial fronts', async ({ page }) => {
-	await expect(page.getByRole('link', { name: 'editorial' })).toBeVisible();
+	await expect(frontPriorityLink(page, 'editorial')).toBeVisible();
 });
 
 Then('I should see {string} in the feed', async ({ page }, text: string) => {
