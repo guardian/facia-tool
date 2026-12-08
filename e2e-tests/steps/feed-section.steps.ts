@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
-import { Given, Then, When, expect, feedItem } from "./fixtures.js";
+import { Given, Then, When, expect } from "./fixtures.js";
+import { feedItem } from "./support/feed.js";
 
 // Mirrors the hard-coded list in fronts-client/src/constants/eventGraphics.ts.
 const eventGraphicTitles = [
