@@ -148,7 +148,8 @@ e2e-tests/
 │   ├── run-dev-local.ts  # Long-lived shared local stack
 │   ├── sharedStack.ts    # Gitignored stack connection metadata
 │   └── stackContainers.ts# Stack lifecycle coordinator
-├── steps/                # playwright-bdd fixtures and step definitions
+├── steps/                # BDD wiring by area: common, front, collection, feed, clipboard
+│   └── support/          # Shared locators, actions, routes, and seeded names
 ├── target/               # Generated runtime files, build contexts, and reports
 ├── global-setup.ts       # Shared-stack reuse or owned-stack lifecycle
 ├── package.json          # Commands and pinned test dependencies
@@ -181,6 +182,18 @@ background steps for stack health and pan-domain sign-in; `/cookie` uses a new
 ephemeral keypair for every stack, so tests must not hard-code cookies or keys.
 Cookie issuance lives only in `fixtures/auth-redirect/default.conf.template`
 and `setup/stack/auth-redirect.ts`, not in the application's controllers or routes.
+
+Step definitions are global: reuse an existing phrase before adding another.
+Keep `steps/*.steps.ts` focused on wiring Gherkin to actions and assertions;
+put reusable locators and interactions in the matching `steps/support/` module.
+`steps/fixtures.ts` exports the BDD bindings, test, and expect only.
+
+Write one assertion per new `Then`. Name the area in the phrase when the same
+content can appear twice: use `in the feed` or `in the collection` for article
+cards, and scope the locator to that area so the other copy cannot satisfy it.
+Prefer accessible names or existing test IDs. When a new ID is necessary, use
+lowercase kebab-case describing the UI element (for example `front-name`), not
+the scenario, fixture value, CSS class, or position.
 
 To add or change seeded AWS state, put synthetic source data under
 `fixtures/s3/` or `fixtures/dynamodb/` and update `setup/stack/bootstrap.ts`.
