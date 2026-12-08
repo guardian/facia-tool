@@ -2,14 +2,7 @@ import type { Page } from "@playwright/test";
 import { Given, Then, When, expect } from "./fixtures.js";
 import { feedItem } from "./support/feed.js";
 
-const hoveredItem = (page: Page) =>
-  page.getByTestId("feed-item").and(page.locator(":hover"));
-const hoverActions = (page: Page) =>
-  hoveredItem(page).getByTestId("hover-actions-wrapper");
-const clipboardAction = (page: Page) =>
-  hoverActions(page).getByTestId("add-to-clipboard-hover-button");
-const ophanAction = (page: Page) =>
-  hoverActions(page).getByTestId("ophan-hover-button");
+import { clipboardAction, hoverActions, hoveredItem, hoverOverCard, ophanAction } from "./support/hover.js";
 
 const collectionDropZone = (page: Page, name: string) =>
   page
@@ -69,7 +62,7 @@ Then(
 );
 
 When("I hover over the feed item {string}", async ({ page }, title: string) => {
-  await feedItem(page, title).getByRole("heading", { name: title }).hover();
+  await hoverOverCard(page, feedItem(page, title), title);
 });
 
 Then("the hovered item should offer Clipboard", async ({ page }) => {
@@ -102,7 +95,7 @@ Then("the hovered item should not offer Ophan", async ({ page }) => {
 When(
   "I hover over the Clipboard action for {string}",
   async ({ page }, title: string) => {
-    await feedItem(page, title).getByRole("heading", { name: title }).hover();
+    await hoverOverCard(page, feedItem(page, title), title);
     await clipboardAction(page).hover();
   },
 );

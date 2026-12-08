@@ -1,17 +1,12 @@
 import type { Page } from "@playwright/test";
 import { Given, Then, When, expect } from "./fixtures.js";
 import { feedItem } from "./support/feed.js";
+import { clipboardAction, hoverOverCard } from "./support/hover.js";
+import { clipboardItem, clipboardToggle, clipboardWrapper, resetClipboard } from "./support/clipboard.js";
 
-// Mirrors the hard-coded list in fronts-client/src/constants/eventGraphics.ts.
-const eventGraphicTitles = [
-  "US general 2024 — congress",
-  "US general 2026 — congress",
-];
-const eventGraphicKind = "Election Tracker";
+import { eventGraphicKind, eventGraphicTitles } from "./support/testData.js";
 
 const feedTypeFilter = (page: Page) => page.getByLabel("Filter by type:");
-const clipboardToggle = (page: Page) =>
-  page.getByLabel("Clipboard", { exact: true });
 const feedHeaderLogo = (page: Page) =>
   page.getByTitle("Click to manage active fronts");
 
@@ -93,37 +88,26 @@ Then("I should see {string} in the feed", async ({ page }, text: string) => {
 });
 
 Given("the clipboard is empty", async ({ page, stack }) => {
-  // Clipboard contents persist per user, so reset them and reload the page.
-  const response = await page.request.put(`${stack.baseUrl}/userdata/clipboard`, {
-    data: [],
-  });
-  expect(response.ok()).toBe(true);
-  await page.reload();
+  await resetClipboard(page, stack);
 });
 
 When(
   "I add the event graphic {string} to the clipboard",
   async ({ page }, title: string) => {
-    const item = feedItem(page, title);
-    await item.hover();
-    await item.getByTestId("add-to-clipboard-hover-button").click();
+    await hoverOverCard(page, feedItem(page, title), title);
+    await clipboardAction(page).click();
   },
 );
 
 Then(
   "the clipboard should contain the event graphic {string}",
   async ({ page }, title: string) => {
-    await expect(
-      page
-        .getByTestId("clipboard")
-        .getByTestId("event-graphic")
-        .filter({ hasText: title }),
-    ).toBeVisible();
+    await expect(clipboardItem(page, title)).toBeVisible();
   },
 );
 
 Given("the clipboard is closed", async ({ page }) => {
-  const clipboard = page.getByTestId("clipboard-wrapper");
+  const clipboard = clipboardWrapper(page);
   await expect(clipboardToggle(page)).toBeVisible();
   if (await clipboard.isVisible()) {
     await clipboardToggle(page).click();
@@ -136,7 +120,7 @@ When("I toggle the clipboard", async ({ page }) => {
 });
 
 Then("the clipboard should be open beside the feed", async ({ page }) => {
-  await expect(page.getByTestId("clipboard-wrapper")).toBeVisible();
+  await expect(clipboardWrapper(page)).toBeVisible();
 });
 
 Then(

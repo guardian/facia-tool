@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
 
+export const feedItems = (page: Page) => page.getByTestId("feed-item");
 export const feedItem = (page: Page, title: string) =>
-  page.getByTestId("feed-item").filter({ hasText: title });
+  feedItems(page).filter({ hasText: title });
