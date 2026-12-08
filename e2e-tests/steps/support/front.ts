@@ -8,3 +8,7 @@ export const feedHeaderLink = (page: Page, name: string) =>
 	feedHeaderLogo(page).locator('..').getByRole('link', { name, exact: true });
 export const frontsMenuButton = (page: Page) =>
 	page.getByTestId('fronts-menu-button');
+export const homeLogo = (page: Page) =>
+	page.getByRole('link', { name: 'F', exact: true }).last();
+export const priorityLink = (page: Page, name: string) =>
+	page.getByRole('link', { name, exact: true });

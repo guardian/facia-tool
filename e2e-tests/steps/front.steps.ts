@@ -1,4 +1,6 @@
 import { Then, When, expect } from './fixtures.js';
+import { clipboardToggle } from './support/clipboard.js';
+import { feedTypeFilter } from './support/feed.js';
 import { feedHeaderLogo, frontName, openFrontNames } from './support/front.js';
 
 Then(
@@ -35,4 +37,13 @@ Then('I should see the list of currently open fronts', async ({ page }) => {
 				.and(page.locator(':not([data-testid="front-name"])')),
 		).toBeVisible();
 	}
+});
+
+Then('I should see the feed beside the open front', async ({ page }) => {
+	await expect(feedTypeFilter(page)).toBeVisible();
+	await expect(frontName(page).first()).toBeVisible();
+});
+
+Then('I should see the clipboard toggle', async ({ page }) => {
+	await expect(clipboardToggle(page)).toBeVisible();
 });
