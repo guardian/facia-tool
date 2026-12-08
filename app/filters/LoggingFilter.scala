@@ -13,6 +13,11 @@ import net.logstash.logback.marker.Markers.appendEntries
 
 object LoggingFilter {
   val requestIdHeader = "X-Request-Id"
+  val wafRuleHeaders = Seq(
+    "anonymous-ip-list",
+    "common-rule-set",
+    "unix-rule-set"
+  )
 }
 
 class LoggingFilter @Inject() (implicit
@@ -67,6 +72,13 @@ class LoggingFilter @Inject() (implicit
       "requestId" -> request.headers.get(LoggingFilter.requestIdHeader)
     ).collect { case (k, Some(v)) => k -> v }
 
+    val wafRules = LoggingFilter.wafRuleHeaders.filter { rule =>
+      request.headers.get(s"x-amzn-waf-$rule").contains("true")
+    }
+    val wafEntries =
+      if (wafRules.nonEmpty) Map("wafRules" -> wafRules.asJava)
+      else Map.empty
+
     val markerEntries = Map(
       "method" -> request.method,
       "url" -> request.uri,
@@ -78,7 +90,7 @@ class LoggingFilter @Inject() (implicit
         .get("X-Forwarded-For")
         .getOrElse(request.remoteAddress),
       "remoteAddress" -> request.remoteAddress
-    ) ++ optionalEntries ++ queryStringEntries
+    ) ++ optionalEntries ++ queryStringEntries ++ wafEntries
     val logMarker = MarkerContext(appendEntries(markerEntries.asJava))
 
     outcome match {
