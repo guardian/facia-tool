@@ -1,17 +1,15 @@
 import type { Page } from "@playwright/test";
 import { Given, Then, When, expect } from "./fixtures.js";
-import { feedItem } from "./support/feed.js";
+import { articleSearchInput, eventGraphicSearchInput, feedItem, feedItems, feedTypeFilter, selectFeedType } from "./support/feed.js";
+import { feedHeaderLogo, frontName, openFrontNames } from "./support/front.js";
 import { clipboardAction, hoverOverCard } from "./support/hover.js";
 import { clipboardItem, clipboardToggle, clipboardWrapper, resetClipboard } from "./support/clipboard.js";
 
 import { eventGraphicKind, eventGraphicTitles } from "./support/testData.js";
 
-const feedTypeFilter = (page: Page) => page.getByLabel("Filter by type:");
-const feedHeaderLogo = (page: Page) =>
-  page.getByTitle("Click to manage active fronts");
 
 const filterFeedByType = async ({ page }: { page: Page }, label: string) => {
-  await feedTypeFilter(page).selectOption({ label });
+  await selectFeedType(page, label);
 };
 
 Given("the feed is filtered by type {string}", filterFeedByType);
@@ -41,11 +39,11 @@ Then("I should not see the feed type filter", async ({ page }) => {
 });
 
 Then("I should see the article search", async ({ page }) => {
-  await expect(page.getByPlaceholder("Search content")).toBeVisible();
+  await expect(articleSearchInput(page)).toBeVisible();
 });
 
 Then("I should not see the article search", async ({ page }) => {
-  await expect(page.getByPlaceholder("Search content")).toHaveCount(0);
+  await expect(articleSearchInput(page)).toHaveCount(0);
 });
 
 Then(
@@ -71,14 +69,14 @@ Then("I should not see any event graphics in the feed", async ({ page }) => {
 When(
   "I search event graphics for {string}",
   async ({ page }, query: string) => {
-    await page.getByPlaceholder("Search event graphics").fill(query);
+    await eventGraphicSearchInput(page).fill(query);
   },
 );
 
 Then(
   "I should only see the event graphic {string}",
   async ({ page }, title: string) => {
-    await expect(page.getByTestId("feed-item")).toHaveCount(1);
+    await expect(feedItems(page)).toHaveCount(1);
     await expect(feedItem(page, title)).toBeVisible();
   },
 );
@@ -126,8 +124,8 @@ Then("the clipboard should be open beside the feed", async ({ page }) => {
 Then(
   "the feed header should show the number of open fronts",
   async ({ page }) => {
-    await expect(page.getByTestId("front-name").first()).toBeVisible();
-    const openFronts = await page.getByTestId("front-name").count();
+    await expect(frontName(page).first()).toBeVisible();
+    const openFronts = await frontName(page).count();
     await expect(feedHeaderLogo(page)).toHaveText(String(openFronts));
   },
 );
@@ -140,7 +138,7 @@ When(
 );
 
 Then("I should see the list of currently open fronts", async ({ page }) => {
-  const frontNames = await page.getByTestId("front-name").allTextContents();
+  const frontNames = await openFrontNames(page);
   expect(frontNames.length).toBeGreaterThan(0);
   for (const name of frontNames) {
     // Each open front's heading carries the same title, so exclude it.
