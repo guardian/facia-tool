@@ -4,6 +4,7 @@ import {
 	collectionCardHeadline,
 	collectionDropIndicator,
 	collectionDropZone,
+	collectionItemCount,
 } from './support/collection.js';
 import { dragOver, inspectDrag } from './support/dragAndDrop.js';
 import { feedItem } from './support/feed.js';
@@ -42,5 +43,14 @@ Then(
 				'1',
 			);
 		});
+	},
+);
+
+Then(
+	'the {string} collection should show {string}',
+	async ({ page }, name: string, count: string) => {
+		await expect(collectionItemCount(page, name)).toHaveText(
+			new RegExp(`^${count.replace(' ', '\\s*')}$`),
+		);
 	},
 );
