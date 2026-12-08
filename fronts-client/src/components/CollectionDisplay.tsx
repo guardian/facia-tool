@@ -286,7 +286,7 @@ class CollectionDisplay extends React.Component<Props, CollectionState> {
 				onBlur={handleBlur}
 				hasMultipleFrontsOpen={hasMultipleFrontsOpen}
 			>
-				<CollectionHeadingSticky tabIndex={-1}>
+				<CollectionHeadingSticky data-testid="collection-header" tabIndex={-1}>
 					<CollectionHeadingInner>
 						<CollectionHeadlineWithConfigContainer>
 							{this.state.editingContainerName ? (
@@ -314,7 +314,9 @@ class CollectionDisplay extends React.Component<Props, CollectionState> {
 										) ?? false
 									}
 								>
-									{!!collection ? collection!.displayName : 'Loading …'}
+									<span data-testid="collection-title">
+										{!!collection ? collection!.displayName : 'Loading …'}
+									</span>
 									<CollectionConfigContainer>
 										{oc(collection).metadata[0].type() ? (
 											<CollectionConfigText>

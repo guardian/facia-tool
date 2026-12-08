@@ -6,7 +6,12 @@ export const collectionCardHeadline = (page: Page, name: string) =>
 		.getByTestId('headline')
 		.and(page.getByText(name, { exact: true }));
 export const collection = (page: Page, name: string) =>
-	collections(page).filter({ has: page.getByTitle(name, { exact: true }) });
+	collections(page).filter({
+		has: page
+			.getByTestId('collection-header')
+			.getByTestId('collection-title')
+			.and(page.getByText(name, { exact: true })),
+	});
 export const collectionDropZone = (page: Page, name: string) =>
 	collection(page, name)
 		.getByTestId('drop-zone')
