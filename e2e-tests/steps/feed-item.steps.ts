@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
-import { Given, Then, When, expect, feedItem } from "./fixtures.js";
+import { Given, Then, When, expect } from "./fixtures.js";
+import { feedItem } from "./support/feed.js";
 
 const hoveredItem = (page: Page) =>
   page.getByTestId("feed-item").and(page.locator(":hover"));
