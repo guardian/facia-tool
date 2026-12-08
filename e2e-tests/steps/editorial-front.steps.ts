@@ -1,5 +1,5 @@
 import { Then, expect } from "./fixtures.js";
-import { collection } from "./support/collection.js";
+import { collection, collectionCardHeadline } from "./support/collection.js";
 import { frontName } from "./support/front.js";
 
 Then("I should see the front named {string}", async ({ page }, name: string) => {
@@ -14,10 +14,8 @@ Then(
 );
 
 Then(
-  "I should see the article card named {string}",
+  "I should see the article card named {string}( in the collection)",
   async ({ page }, name: string) => {
-    await expect(
-      page.getByRole("heading", { name, exact: true }),
-    ).toBeVisible();
+    await expect(collectionCardHeadline(page, name)).toBeVisible();
   },
 );

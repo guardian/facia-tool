@@ -81,10 +81,6 @@ Then(
   },
 );
 
-Then("I should see {string} in the feed", async ({ page }, text: string) => {
-  await expect(page.getByText(text, { exact: true })).toBeVisible();
-});
-
 Given("the clipboard is empty", async ({ page, stack }) => {
   await resetClipboard(page, stack);
 });
