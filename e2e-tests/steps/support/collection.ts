@@ -1,10 +1,9 @@
 import type { Page } from '@playwright/test';
+import { cardHeadline } from './card.js';
 
 export const collections = (page: Page) => page.getByTestId('collection');
 export const collectionCardHeadline = (page: Page, name: string) =>
-	collections(page)
-		.getByTestId('headline')
-		.and(page.getByText(name, { exact: true }));
+	cardHeadline(collections(page), name);
 export const collection = (page: Page, name: string) =>
 	collections(page).filter({
 		has: page

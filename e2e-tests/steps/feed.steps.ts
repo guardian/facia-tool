@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { Given, Then, When, expect } from './fixtures.js';
+import { cardHeadline } from './support/card.js';
 import {
 	articleSearchInput,
 	eventGraphicSearchInput,
@@ -200,7 +201,7 @@ Then(
 );
 
 When('I move the pointer away from the action', async ({ page }) => {
-	await hoveredItem(page).getByTestId('headline').hover();
+	await cardHeadline(hoveredItem(page)).hover();
 });
 
 Then(

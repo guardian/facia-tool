@@ -1,4 +1,5 @@
 import { Then, When, expect } from './fixtures.js';
+import { cardHeadline } from './support/card.js';
 import {
 	collection,
 	collectionCardHeadline,
@@ -25,7 +26,7 @@ Then(
 When(
 	'I drag {string} over the {string} collection',
 	async ({ page }, title: string, name: string) => {
-		const source = feedItem(page, title).getByRole('heading', { name: title });
+		const source = cardHeadline(feedItem(page, title), title);
 		await dragOver(page, source, collectionDropIndicator(page, name));
 	},
 );

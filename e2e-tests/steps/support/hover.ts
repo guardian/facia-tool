@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
+import { cardHeadline } from './card.js';
 import { feedItems } from './feed.js';
 
 export const hoveredItem = (page: Page) =>
@@ -12,6 +13,4 @@ export const clipboardAction = (page: Page) =>
 export const ophanAction = (page: Page) =>
 	hoverAction(page, 'ophan-hover-button');
 export const hoverOverCard = (page: Page, scope: Locator, title: string) =>
-	scope
-		.locator(page.getByRole('heading', { name: title, exact: true }))
-		.hover();
+	scope.locator(cardHeadline(page, title)).hover();

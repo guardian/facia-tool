@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import type { StackConnection } from '../../setup/stack/types.js';
+import { cardHeadline } from './card.js';
 
 export const clipboard = (page: Page) => page.getByTestId('clipboard');
 export const clipboardWrapper = (page: Page) =>
@@ -13,11 +14,7 @@ export const clipboardItem = (
 ) =>
 	clipboard(page)
 		.getByTestId(cardType ?? /^(article-body|event-graphic)$/)
-		.filter({
-			has: page
-				.getByTestId('headline')
-				.and(page.getByText(title, { exact: true })),
-		});
+		.filter({ has: cardHeadline(page, title) });
 
 export async function resetClipboard(page: Page, stack: StackConnection) {
 	const response = await page.request.put(
