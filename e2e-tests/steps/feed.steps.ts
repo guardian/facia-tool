@@ -8,6 +8,7 @@ import {
 	feedTypeFilter,
 	selectFeedType,
 } from './support/feed.js';
+import { feedHeaderLink } from './support/front.js';
 import {
 	clipboardAction,
 	hoverActions,
@@ -93,14 +94,14 @@ Then(
 Then(
 	'I should see a {string} link in the feed header',
 	async ({ page }, name: string) => {
-		await expect(page.getByRole('link', { name })).toBeVisible();
+		await expect(feedHeaderLink(page, name)).toBeVisible();
 	},
 );
 
 Then(
 	'I should not see a {string} link in the feed header',
 	async ({ page }, name: string) => {
-		await expect(page.getByRole('link', { name })).toHaveCount(0);
+		await expect(feedHeaderLink(page, name)).toHaveCount(0);
 	},
 );
 

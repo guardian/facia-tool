@@ -6,8 +6,18 @@ export const clipboardWrapper = (page: Page) =>
 	page.getByTestId('clipboard-wrapper');
 export const clipboardToggle = (page: Page) =>
 	page.getByLabel('Clipboard', { exact: true });
-export const clipboardItem = (page: Page, title: string) =>
-	clipboard(page).getByTestId('event-graphic').filter({ hasText: title });
+export const clipboardItem = (
+	page: Page,
+	title: string,
+	cardType?: 'article-body' | 'event-graphic',
+) =>
+	clipboard(page)
+		.getByTestId(cardType ?? /^(article-body|event-graphic)$/)
+		.filter({
+			has: page
+				.getByTestId('headline')
+				.and(page.getByText(title, { exact: true })),
+		});
 
 export async function resetClipboard(page: Page, stack: StackConnection) {
 	const response = await page.request.put(

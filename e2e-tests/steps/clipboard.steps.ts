@@ -23,7 +23,7 @@ When(
 Then(
 	'the clipboard should contain the event graphic {string}',
 	async ({ page }, title: string) => {
-		await expect(clipboardItem(page, title)).toBeVisible();
+		await expect(clipboardItem(page, title, 'event-graphic')).toBeVisible();
 	},
 );
 
