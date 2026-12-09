@@ -7,7 +7,7 @@
  */
 
 const ENDPOINT = '/perf/log';
-const SAMPLE_RATE = 0.05;
+const SAMPLE_RATE = 1;
 const FLUSH_INTERVAL_MS = 10000;
 const MAX_BATCH = 100;
 const MAX_BUFFER = 1000;
