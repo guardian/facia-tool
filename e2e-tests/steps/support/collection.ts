@@ -14,3 +14,5 @@ export const collectionDropZone = (page: Page, name: string) =>
 		.first();
 export const collectionDropIndicator = (page: Page, name: string) =>
 	collectionDropZone(page, name).locator(':scope > div');
+export const collectionItemCount = (page: Page, name: string) =>
+	collection(page, name).getByText(/^\d+\s*items?$/);
