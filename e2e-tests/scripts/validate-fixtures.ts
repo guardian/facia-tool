@@ -115,7 +115,7 @@ async function validateSeededAws(endpoint: string): Promise<void> {
 
   if (
     !config.includes("test-editorial-front") ||
-    !collection.includes("e2e/article")
+    !collection.includes("internal-code/page/100001")
   ) {
     throw new Error("Seeded front or collection fixture is missing");
   }
@@ -199,7 +199,7 @@ try {
     },
   );
   const collectionsBody = await collectionsResponse.text();
-  if (!collectionsResponse.ok || !collectionsBody.includes("e2e/article")) {
+  if (!collectionsResponse.ok || !collectionsBody.includes("internal-code/page/100001")) {
     throw new Error("The app did not expose the seeded collection/card");
   }
 
