@@ -27,14 +27,37 @@ type DragSummary = {
 	maxProcessingMs: number;
 	longTasks: number;
 };
-let drag: DragSummary | undefined;
 
-const flushDragSummary = () => {
-	if (drag) {
-		record('drag_summary', drag);
-		drag = undefined;
-	}
+const createDragTracker = () => {
+	let summary: DragSummary | undefined;
+
+	return {
+		addSlowEvent: (durationMs: number, processingMs: number) => {
+			summary = summary || {
+				slowEvents: 0,
+				maxDurationMs: 0,
+				maxProcessingMs: 0,
+				longTasks: 0,
+			};
+			summary.slowEvents++;
+			summary.maxDurationMs = Math.max(summary.maxDurationMs, durationMs);
+			summary.maxProcessingMs = Math.max(summary.maxProcessingMs, processingMs);
+		},
+		addLongTask: () => {
+			if (summary) {
+				summary.longTasks++;
+			}
+		},
+		flush: () => {
+			if (summary) {
+				record('drag_summary', summary);
+				summary = undefined;
+			}
+		},
+	};
 };
+
+const dragTracker = createDragTracker();
 
 /**
  * Long tasks and long animation frames show main-thread blocking, and event
@@ -46,13 +69,11 @@ const startPerfObservers = () => {
 	}
 
 	observe('longtask', (entry) => {
-		if (drag) {
-			drag.longTasks++;
-		}
+		dragTracker.addLongTask();
 		record('long_task', { durationMs: round(entry.duration) });
 	});
 
-	document.addEventListener('dragend', flushDragSummary);
+	document.addEventListener('dragend', dragTracker.flush);
 
 	// Chrome only. The scripts give us the source of the blocking work.
 	observe('long-animation-frame', (entry) => {
@@ -72,15 +93,7 @@ const startPerfObservers = () => {
 			const durationMs = round(entry.duration);
 			const processingMs = round(entry.processingEnd - entry.processingStart);
 			if (DRAG_EVENTS.includes(entry.name)) {
-				drag = drag || {
-					slowEvents: 0,
-					maxDurationMs: 0,
-					maxProcessingMs: 0,
-					longTasks: 0,
-				};
-				drag.slowEvents++;
-				drag.maxDurationMs = Math.max(drag.maxDurationMs, durationMs);
-				drag.maxProcessingMs = Math.max(drag.maxProcessingMs, processingMs);
+				dragTracker.addSlowEvent(durationMs, processingMs);
 				return;
 			}
 			record('slow_event', {
