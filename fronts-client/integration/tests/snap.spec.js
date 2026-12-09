@@ -1,5 +1,6 @@
 import setup from '../server/setup';
 import teardown from '../server/teardown';
+import { RequestLogger } from 'testcafe';
 import {
   frontDropZone,
   frontSnapLink,
@@ -16,6 +17,11 @@ import {
 fixture`Fronts edit`.page`http://localhost:3456/v2/email`
   .before(setup)
   .after(teardown);
+
+const externalGraph = RequestLogger(
+  request => request.url.includes('/api/open-graph?url='),
+  { logResponseBody: true }
+);
 
 test("Drag from 'drag to add text snap' item to create text snap", async t => {
   const firstCollectionSnapCount = await allSnaps(0).count;
@@ -53,7 +59,7 @@ test('Snap Links - Guardian Latest', async t => {
     .contains('Latest');
 });
 
-test('Snap Links - External', async t => {
+test.requestHooks(externalGraph)('Snap Links - External', async t => {
   const frontDropsCount = await frontDropZone().count;
   const externalSnap = await externalSnapLink();
   await t
@@ -62,5 +68,13 @@ test('Snap Links - External', async t => {
     .expect(frontDropZone().count)
     .eql(frontDropsCount + 2)
     .expect(frontSnapLink(0).textContent)
-    .contains('Business - BBC News');
+    .contains('Business - BBC News')
+    .expect(externalGraph.requests.length)
+    .gte(1);
+  const graph = JSON.parse(externalGraph.requests[0].response.body.toString());
+  await t.expect(graph).eql({
+    title: 'Business - BBC News',
+    description: 'The latest BBC Business News: breaking personal finance, company, financial and economic news, plus insight and analysis into UK and global markets.',
+    siteName: 'BBC News'
+  });
 });

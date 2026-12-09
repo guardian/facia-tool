@@ -5,9 +5,7 @@ import {
 	createSnap,
 	createAtomSnap,
 } from 'util/snap';
-import tagPageHtml from 'fixtures/guardianTagPage';
 import fetchMock from 'fetch-mock';
-import bbcSectionPage from 'fixtures/bbcSectionPage';
 import { capiAtom } from 'fixtures/capiAtom.js';
 import {
 	CAPIInteractiveAtomResponse,
@@ -61,8 +59,13 @@ describe('utils/snap', () => {
 	describe('convertToLinkSnap', () => {
 		it("should create a snap of type 'link' given an internal link", async () => {
 			fetchMock.once(
-				'/http/proxy/https://www.theguardian.com/world/eu?view=mobile',
-				tagPageHtml,
+				'/api/open-graph?url=' +
+					encodeURIComponent('https://www.theguardian.com/world/eu'),
+				{
+					title: 'European Union | World news | The Guardian',
+					description: null,
+					siteName: null,
+				},
 			);
 			const linkSnap = await createSnap('https://www.theguardian.com/world/eu');
 			expect(linkSnap).toEqual({
@@ -80,15 +83,24 @@ describe('utils/snap', () => {
 			});
 		});
 		it("should create a snap of type 'link' given an external link", async () => {
-			fetchMock.once('/http/proxy/https:/www.bbc.co.uk/news', bbcSectionPage);
-			const linkSnap = await createSnap('https:/www.bbc.co.uk/news');
+			fetchMock.once(
+				'/api/open-graph?url=' +
+					encodeURIComponent('https://www.bbc.co.uk/news'),
+				{
+					title: 'Business - BBC News',
+					description:
+						'The latest BBC Business News: breaking personal finance, company, financial and economic news, plus insight and analysis into UK and global markets.',
+					siteName: 'BBC News',
+				},
+			);
+			const linkSnap = await createSnap('https://www.bbc.co.uk/news');
 			expect(linkSnap).toEqual({
 				frontPublicationDate: 1487076708000,
 				id: 'snap/1487076708000',
 				meta: {
 					byline: 'BBC News',
 					headline: 'Business - BBC News',
-					href: 'https:/www.bbc.co.uk/news',
+					href: 'https://www.bbc.co.uk/news',
 					showByline: true,
 					snapType: 'link',
 					trailText:
@@ -96,6 +108,17 @@ describe('utils/snap', () => {
 				},
 				uuid: 'uuid',
 			});
+		});
+		it('escapes untrusted metadata before it reaches HTML-rendered fields', async () => {
+			const url = 'https://www.example.com/page';
+			fetchMock.once('/api/open-graph?url=' + encodeURIComponent(url), {
+				title: '<img src=x onerror=alert(1)>',
+				description: '<script>alert(1)</script>',
+				siteName: 'Example',
+			});
+			const snap = await createSnap(url);
+			expect(snap.meta.headline).toBe('&lt;img src=x onerror=alert(1)&gt;');
+			expect(snap.meta.trailText).toBe('&lt;script&gt;alert(1)&lt;/script&gt;');
 		});
 	});
 
