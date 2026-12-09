@@ -11,7 +11,6 @@ import { connect } from 'react-redux';
 import { State } from 'types/State';
 import { RecipeSearchContainer } from './RecipeSearchContainer';
 import { EventGraphicsSearchContainer } from './EventGraphicsSearchContainer';
-import PerfProfiler from 'components/util/PerfProfiler';
 
 interface Props {
 	isClipboardOpen: boolean;
@@ -109,9 +108,7 @@ const FeedSection = ({ isClipboardOpen, isFeast }: Props) => (
 			<FeedWrapper isClipboardOpen={isClipboardOpen}>
 				{isFeast ? <RecipeSearchContainer /> : <FrontsFeed />}
 			</FeedWrapper>
-			<PerfProfiler id="clipboard">
-				<Clipboard />
-			</PerfProfiler>
+			<Clipboard />
 		</FeedSectionContent>
 	</FeedSectionContainer>
 );
