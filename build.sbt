@@ -54,7 +54,7 @@ val capiModelsVersion = "53.0.0"
 val capiClientVersion = "52.0.0"
 val json4sVersion = "4.0.3"
 val circeVersion = "0.14.17"
-val awsSdkVersion = "2.57.5"
+val awsSdkVersion = "2.57.13"
 
 resolvers ++= Seq(
   Resolver.file("Local", file(Path.userHome.absolutePath + "/.ivy2/local"))(
