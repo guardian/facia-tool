@@ -37,7 +37,7 @@ export const hasCapiHeadlineChanged = (
  * Decide whether a save should re-adopt the current CAPI headline as the new
  * baseline. We re-baseline whenever either the card is in sync with CAPI before
  * the save (no custom headline, or custom headline matched CAPI) or when the card
- * headline has been updated. An unrelated save while a divergent custom headline
+ * headline has been updated. A save that leaves the headline field unchanged while a divergent custom headline
  * is in place leaves the baseline untouched, so an outstanding "headline changed"
  * flag is preserved.
  */
