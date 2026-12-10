@@ -120,6 +120,19 @@ describe('utils/snap', () => {
 			expect(snap.meta.headline).toBe('&lt;img src=x onerror=alert(1)&gt;');
 			expect(snap.meta.trailText).toBe('&lt;script&gt;alert(1)&lt;/script&gt;');
 		});
+		it('keeps quotes readable while escaping markup', async () => {
+			const url = 'https://www.example.com/quotes';
+			fetchMock.once('/api/open-graph?url=' + encodeURIComponent(url), {
+				title: `The "example" isn't unsafe <img src=x>`,
+				description: "It hasn't changed",
+				siteName: 'Example',
+			});
+			const snap = await createSnap(url);
+			expect(snap.meta.headline).toBe(
+				`The "example" isn't unsafe &lt;img src=x&gt;`,
+			);
+			expect(snap.meta.trailText).toBe("It hasn't changed");
+		});
 	});
 
 	describe('convert to Atom snap', () => {

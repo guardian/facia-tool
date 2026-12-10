@@ -91,4 +91,21 @@ describe('Open Graph', function () {
             expect(response.description).toBe('&lt;script&gt;alert(1)&lt;/script&gt;');
         }).then(() => done()).catch(done.fail);
     });
+
+    it('keeps quotes readable while escaping markup', function (done) {
+        this.scope({
+            url: '/api/open-graph*',
+            status: 200,
+            responseText: {
+                title: 'The "example" isn\'t unsafe <img src=x>',
+                description: 'It hasn\'t changed',
+                siteName: 'Example'
+            }
+        });
+
+        openGraph('https://example.com').then(response => {
+            expect(response.title).toBe('The "example" isn\'t unsafe &lt;img src=x&gt;');
+            expect(response.description).toBe('It hasn\'t changed');
+        }).then(() => done()).catch(done.fail);
+    });
 });
