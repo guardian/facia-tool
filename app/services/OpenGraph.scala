@@ -1,16 +1,20 @@
 package services
 
-import java.io.{ByteArrayInputStream, ByteArrayOutputStream, IOException}
+import java.io.{ByteArrayInputStream, IOException}
 import java.net.URI
 import java.util.Locale
 
-import org.apache.http.client.config.RequestConfig
-import org.apache.http.client.methods.HttpGet
-import org.apache.http.impl.client.HttpClients
+import org.apache.pekko.stream.Materializer
+import org.apache.pekko.stream.scaladsl.Sink
+import org.apache.pekko.util.ByteString
 import org.jsoup.Jsoup
 import play.api.libs.json.{Json, OWrites}
+import play.api.libs.ws.WSClient
 
+import scala.concurrent.{ExecutionContext, Future}
+import scala.concurrent.duration._
 import scala.jdk.CollectionConverters._
+import scala.util.Try
 
 case class OpenGraphData(
     title: Option[String],
@@ -72,68 +76,56 @@ object OpenGraph {
     )
   }
 
-  def fetch(value: String): OpenGraphData = {
-    val original = validateUrl(value)
-    val deadline =
-      System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(15)
-    val config = RequestConfig
-      .custom()
-      .setConnectTimeout(5000)
-      .setConnectionRequestTimeout(5000)
-      .setSocketTimeout(5000)
-      .setRedirectsEnabled(false)
-      .build()
-    val client = HttpClients
-      .custom()
-      .setDefaultRequestConfig(config)
-      .disableRedirectHandling()
-      .disableAutomaticRetries()
-      .disableCookieManagement()
-      .build()
-    try {
-      var current = original
-      var redirects = 0
-      while (true) {
-        if (System.nanoTime() >= deadline)
-          throw new IOException("Upstream request timed out")
-        val response = client.execute(new HttpGet(current))
-        try {
-          val status = response.getStatusLine.getStatusCode
-          if (Set(301, 302, 303, 307, 308).contains(status)) {
-            val location = Option(response.getFirstHeader("Location"))
-              .map(_.getValue)
-              .getOrElse(throw new IOException("Redirect missing location"))
-            if (redirects >= maxRedirects)
-              throw new IOException("Too many redirects")
-            current =
-              try validateUrl(current.resolve(location).toString)
-              catch {
-                case _: IllegalArgumentException =>
-                  throw new IOException("Invalid redirect")
+  def fetch(value: String, ws: WSClient)(implicit
+      ec: ExecutionContext,
+      materializer: Materializer
+  ): Future[OpenGraphData] = {
+    val deadline = 15.seconds.fromNow
+    Future.fromTry(Try(validateUrl(value))).flatMap { original =>
+      def request(current: URI, redirects: Int): Future[OpenGraphData] = {
+        val remaining = deadline.timeLeft
+        if (remaining <= Duration.Zero)
+          Future.failed(new IOException("Upstream request timed out"))
+        else
+          ws.url(current.toString)
+            .withFollowRedirects(false)
+            .withRequestTimeout(remaining)
+            .stream()
+            .flatMap { response =>
+              val status = response.status
+              if (Set(301, 302, 303, 307, 308).contains(status)) {
+                response.bodyAsSource.runWith(Sink.cancelled)
+                Future
+                  .fromTry(Try {
+                    if (redirects >= maxRedirects)
+                      throw new IOException("Too many redirects")
+                    val location = response
+                      .header("Location")
+                      .getOrElse(throw new IOException("Redirect missing location"))
+                    try validateUrl(current.resolve(location).toString)
+                    catch {
+                      case _: IllegalArgumentException =>
+                        throw new IOException("Invalid redirect")
+                    }
+                  })
+                  .flatMap(request(_, redirects + 1))
+              } else if (status >= 200 && status < 300) {
+                response.bodyAsSource
+                  .idleTimeout(5.seconds)
+                  .completionTimeout(deadline.timeLeft.max(1.nanosecond))
+                  .runFold(ByteString.empty) { (body, chunk) =>
+                    if (chunk.length > maxBytes - body.length)
+                      throw new IOException("Upstream response too large")
+                    body ++ chunk
+                  }
+                  .map(body => parse(body.toArray, original))
+              } else {
+                response.bodyAsSource.runWith(Sink.cancelled)
+                Future.failed(new IOException(s"Upstream returned HTTP $status"))
               }
-            redirects += 1
-          } else if (status >= 200 && status < 300) {
-            val entity = Option(response.getEntity)
-              .getOrElse(throw new IOException("Empty upstream response"))
-            if (entity.getContentLength > maxBytes)
-              throw new IOException("Upstream response too large")
-            val input = entity.getContent
-            val output = new ByteArrayOutputStream()
-            val buffer = new Array[Byte](8192)
-            var count = input.read(buffer)
-            while (count != -1) {
-              if (System.nanoTime() >= deadline)
-                throw new IOException("Upstream request timed out")
-              if (output.size() + count > maxBytes)
-                throw new IOException("Upstream response too large")
-              output.write(buffer, 0, count)
-              count = input.read(buffer)
             }
-            return parse(output.toByteArray, original)
-          } else throw new IOException(s"Upstream returned HTTP $status")
-        } finally response.close()
       }
-      throw new IOException("Unreachable")
-    } finally client.close()
+      request(original, 0)
+    }
   }
 }

@@ -23,8 +23,8 @@ class FaciaContentApiProxy(capi: Capi, val deps: BaseFaciaControllerComponents)(
     implicit ec: ExecutionContext
 ) extends BaseFaciaController(deps)
     with Logging {
-  protected def fetchOpenGraph(url: String): OpenGraphData =
-    OpenGraph.fetch(url)
+  protected def fetchOpenGraph(url: String): Future[OpenGraphData] =
+    OpenGraph.fetch(url, wsClient)(ec, deps.materializer)
   implicit val futures: DefaultFutures =
     new play.api.libs.concurrent.DefaultFutures(
       org.apache.pekko.actor.ActorSystem()
@@ -99,11 +99,7 @@ class FaciaContentApiProxy(capi: Capi, val deps: BaseFaciaControllerComponents)(
 
   def openGraph(url: String) = AccessAPIAuthAction.async { request =>
     FaciaToolMetrics.ProxyCount.increment()
-    implicit val blockingEc: ExecutionContext =
-      deps.actorSystem.dispatchers.lookup(
-        "pekko.actor.default-blocking-io-dispatcher"
-      )
-    Future(fetchOpenGraph(url))(blockingEc)
+    fetchOpenGraph(url)
       .map { data =>
         Ok(Json.toJson(data)).withHeaders("X-Content-Type-Options" -> "nosniff")
       }(ec)
@@ -113,6 +109,9 @@ class FaciaContentApiProxy(capi: Capi, val deps: BaseFaciaControllerComponents)(
           BadRequest("Invalid destination")
         case e: java.io.IOException =>
           logger.warn(s"Open Graph lookup failed: ${e.getMessage}")
+          BadGateway("Unable to fetch page")
+        case e: java.util.concurrent.TimeoutException =>
+          logger.warn(s"Open Graph lookup timed out: ${e.getMessage}")
           BadGateway("Unable to fetch page")
       }(ec)
   }
