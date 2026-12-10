@@ -147,3 +147,6 @@ POST        /custom-subnav/:id/publish               controllers.CustomSubnavCon
 POST        /custom-subnav/:id/discard               controllers.CustomSubnavController.discardSubnav(id)
 POST        /custom-subnav/:id/unpublish             controllers.CustomSubnavController.unpublishSubnav(id)
 DELETE      /custom-subnav/:id                        controllers.CustomSubnavController.deleteSubnav(id)
+
+# Client performance telemetry
+POST        /perf/log                                controllers.PerfController.log

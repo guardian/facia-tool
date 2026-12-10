@@ -7,7 +7,6 @@ import '@guardian/stand/fonts/MaterialSymbolsOutlined.css';
 // Open Sans @font-face used by @guardian/stand; only applied within subnav components
 import '@guardian/stand/fonts/OpenSans.css';
 
-import './util/tti';
 import React from 'react';
 import { render } from 'react-dom';
 import { Provider } from 'react-redux';
@@ -25,6 +24,9 @@ import { storeClipboardContent } from 'actions/ClipboardThunks';
 import { Dispatch } from 'types/Store';
 import Modal from 'react-modal';
 import { init as initGA } from 'services/GA';
+import { startPerfTelemetry } from 'services/perfTelemetry';
+import { startPerfObservers } from 'util/perfObservers';
+import { startPerfSampler } from 'util/perfSampler';
 import { listenForKeyboardEvents } from 'keyboard';
 import pollingConfig from 'util/pollingConfig';
 import { base } from 'routes/routes';
@@ -35,7 +37,11 @@ import { actionAddNotificationBanner } from 'bundles/notificationsBundle';
 
 initGA();
 
+// Must run before the store is created, as the perf middleware checks it then.
+startPerfTelemetry();
 const store = configureStore();
+startPerfObservers();
+startPerfSampler(store);
 
 // Wire up our notifications service
 notifications.subscribe((notification) =>
