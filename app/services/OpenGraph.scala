@@ -33,7 +33,6 @@ object OpenGraphData {
 }
 
 object OpenGraph {
-  private val maxBytes = 2 * 1024 * 1024
   private val maxRedirects = 5
 
   class InvalidDestination(message: String) extends IOException(message)
@@ -101,7 +100,9 @@ object OpenGraph {
                       throw new IOException("Too many redirects")
                     val location = response
                       .header("Location")
-                      .getOrElse(throw new IOException("Redirect missing location"))
+                      .getOrElse(
+                        throw new IOException("Redirect missing location")
+                      )
                     try validateUrl(current.resolve(location).toString)
                     catch {
                       case _: IllegalArgumentException =>
@@ -113,15 +114,12 @@ object OpenGraph {
                 response.bodyAsSource
                   .idleTimeout(5.seconds)
                   .completionTimeout(deadline.timeLeft.max(1.nanosecond))
-                  .runFold(ByteString.empty) { (body, chunk) =>
-                    if (chunk.length > maxBytes - body.length)
-                      throw new IOException("Upstream response too large")
-                    body ++ chunk
-                  }
+                  .runFold(ByteString.empty)(_ ++ _)
                   .map(body => parse(body.toArray, original))
               } else {
                 response.bodyAsSource.runWith(Sink.cancelled)
-                Future.failed(new IOException(s"Upstream returned HTTP $status"))
+                Future
+                  .failed(new IOException(s"Upstream returned HTTP $status"))
               }
             }
       }
