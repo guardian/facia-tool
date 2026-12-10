@@ -13,8 +13,6 @@ const capiCollection = require('../fixtures/capi-collection');
 const capiSearch = require('../fixtures/capi-search');
 const prefill = require('../fixtures/capi-prefill');
 const snapTag = require('../fixtures/snap-tag');
-const snapTagPage = require('../fixtures/snap-tag-page');
-const snapExternalPage = require('../../src/fixtures/bbcSectionPage');
 
 const findArticleWithIDFromResponse = id =>
   capiSearch.response.results.filter(
@@ -67,11 +65,22 @@ module.exports = async () =>
 
     // Endpoints to snap links - /tone/ & bbc specific to fixtures.
     app.get('/api/preview/tone/*', (req, res) => res.json(snapTag));
-    app.get('/http/proxy/*', (req, res) => {
-      const path = req.params[0];
-      return path.includes(`bbc`)
-        ? res.json(snapExternalPage)
-        : res.json(snapTagPage);
+    app.get('/api/open-graph', (req, res) => {
+      const url = req.query.url;
+      if (typeof url !== 'string' || !url) {
+        return res.status(400).json({ error: 'A single URL is required' });
+      }
+      return url.includes('bbc')
+        ? res.json({
+            title: 'Business - BBC News',
+            description: 'The latest BBC Business News: breaking personal finance, company, financial and economic news, plus insight and analysis into UK and global markets.',
+            siteName: 'BBC News'
+          })
+        : res.json({
+            title: 'Recipes | The Guardian',
+            description: 'Recipes from the Guardian',
+            siteName: null
+          });
     });
 
     // Endpoint for api requests for single pieces of content
