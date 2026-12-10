@@ -47,8 +47,7 @@ object OpenGraph {
     val scheme = Option(uri.getScheme).map(_.toLowerCase(Locale.ROOT))
     if (
       !scheme.exists(s => s == "http" || s == "https") ||
-      uri.getHost == null || uri.getRawUserInfo != null ||
-      uri.getPort > 65535 || uri.getPort == 0
+      uri.getHost == null || uri.getRawUserInfo != null
     ) throw new InvalidDestination("Invalid URL")
     uri
   }
