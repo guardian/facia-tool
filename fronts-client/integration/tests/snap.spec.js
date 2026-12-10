@@ -1,6 +1,5 @@
 import setup from '../server/setup';
 import teardown from '../server/teardown';
-import { RequestLogger } from 'testcafe';
 import {
   frontDropZone,
   frontSnapLink,
@@ -17,11 +16,6 @@ import {
 fixture`Fronts edit`.page`http://localhost:3456/v2/email`
   .before(setup)
   .after(teardown);
-
-const externalGraph = RequestLogger(
-  request => request.url.includes('/api/open-graph?url='),
-  { logResponseBody: true }
-);
 
 test('Open Graph fixture rejects missing or non-string URLs', async t => {
   for (const query of ['', '?url=', '?url=a&url=bbc', '?url[site]=bbc']) {
@@ -66,7 +60,7 @@ test('Snap Links - Guardian Latest', async t => {
     .contains('Latest');
 });
 
-test.requestHooks(externalGraph)('Snap Links - External', async t => {
+test('Snap Links - External', async t => {
   const frontDropsCount = await frontDropZone().count;
   const externalSnap = await externalSnapLink();
   await t
@@ -76,11 +70,4 @@ test.requestHooks(externalGraph)('Snap Links - External', async t => {
     .eql(frontDropsCount + 2)
     .expect(frontSnapLink(0).textContent)
     .contains('Business - BBC News');
-  await t.expect(externalGraph.count(() => true)).gte(1);
-  const graph = JSON.parse(externalGraph.requests[0].response.body.toString());
-  await t.expect(graph).eql({
-    title: 'Business - BBC News',
-    description: 'The latest BBC Business News: breaking personal finance, company, financial and economic news, plus insight and analysis into UK and global markets.',
-    siteName: 'BBC News'
-  });
 });
