@@ -11,16 +11,9 @@ describe('Open Graph', function () {
 
     it('fetches data from open graph - off site', function (done) {
         this.scope({
-            url: '/http/proxy/*',
+            url: '/api/open-graph*',
             status: 200,
-            responseText: `
-                <html><head>
-                <meta property="og:title" content="oddly shaped fruit" />
-                <meta property="og:description" content="elongated and yellow" />
-                <meta property="og:site_name" content="fruit" />
-                <title>Banana</title>
-                </head><body>Hello</body></html>
-            `
+            responseText: { title: 'oddly shaped fruit', description: 'elongated and yellow', siteName: 'fruit' }
         });
 
         openGraph('offSite').then(response => {
@@ -34,15 +27,11 @@ describe('Open Graph', function () {
         .catch(done.fail);
     });
 
-    it('fetches data from innerHTML - off site', function (done) {
+    it('uses the returned title and site name fallback - off site', function (done) {
         this.scope({
-            url: '/http/proxy/*',
+            url: '/api/open-graph*',
             status: 200,
-            responseText: `
-                <html><head>
-                <title>Banana</title>
-                </head><body>Hello</body></html>
-            `
+            responseText: { title: 'Banana', description: null, siteName: 'offsite.com' }
         });
 
         openGraph('http://www.offsite.com/page').then(response => {
@@ -57,13 +46,9 @@ describe('Open Graph', function () {
 
     it('fetches data from site - guardian', function (done) {
         this.scope({
-            url: '/http/proxy/*',
+            url: '/api/open-graph*',
             status: 200,
-            responseText: `
-                <html><head>
-                <title>the Guardian</title>
-                </head><body>Hello</body></html>
-            `
+            responseText: { title: 'the Guardian', description: null, siteName: null }
         });
 
         openGraph('http://theguardian.com/page').then(response => {
@@ -77,13 +62,9 @@ describe('Open Graph', function () {
 
     it('handles failures', function (done) {
         this.scope({
-            url: '/http/proxy/*',
+            url: '/api/open-graph*',
             status: 404,
-            responseText: `
-                <html><head>
-                <title>the Guardian</title>
-                </head><body>Hello</body></html>
-            `
+            responseText: 'Unable to fetch page'
         });
 
         openGraph('http://theguardian.com/page')
@@ -92,5 +73,39 @@ describe('Open Graph', function () {
             expect(error.message).toMatch(/unable to fetch/i);
             done();
         });
+    });
+
+    it('escapes markup in HTML-rendered fields', function (done) {
+        this.scope({
+            url: '/api/open-graph*',
+            status: 200,
+            responseText: {
+                title: '<strong>Headline</strong>',
+                description: '<em>Description</em>',
+                siteName: 'Example'
+            }
+        });
+
+        openGraph('https://example.com').then(response => {
+            expect(response.title).toBe('&lt;strong&gt;Headline&lt;/strong&gt;');
+            expect(response.description).toBe('&lt;em&gt;Description&lt;/em&gt;');
+        }).then(() => done()).catch(done.fail);
+    });
+
+    it('keeps quotes readable while escaping markup', function (done) {
+        this.scope({
+            url: '/api/open-graph*',
+            status: 200,
+            responseText: {
+                title: 'The "example" isn\'t plain <strong>text</strong>',
+                description: 'It hasn\'t changed',
+                siteName: 'Example'
+            }
+        });
+
+        openGraph('https://example.com').then(response => {
+            expect(response.title).toBe('The "example" isn\'t plain &lt;strong&gt;text&lt;/strong&gt;');
+            expect(response.description).toBe('It hasn\'t changed');
+        }).then(() => done()).catch(done.fail);
     });
 });
