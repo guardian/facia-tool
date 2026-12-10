@@ -4,7 +4,7 @@ The fronts client (`fronts-client`) can send timing records to the backend so th
 
 ## Enabling
 
-About 5% of browser sessions are sampled at random. To force it on for an investigation, add `?perf=1` to the URL or run `localStorage.perf = '1'` in the console and reload. Nothing is recorded for sessions that are not sampled. `startPerfTelemetry()` in `index.tsx` switches the telemetry on, and until it is called all the instrumentation does nothing, so removing that call turns the telemetry off.
+About 5% of browser sessions are sampled at random. To force it on for an investigation, add `?perf=1` to the URL. Nothing is recorded for sessions that are not sampled. `startPerfTelemetry()` in `index.tsx` switches the telemetry on, and until it is called all the instrumentation does nothing, so removing that call turns the telemetry off.
 
 ## How it reaches the logs
 
