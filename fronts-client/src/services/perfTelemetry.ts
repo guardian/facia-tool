@@ -2,8 +2,8 @@
  * Sampled performance telemetry. Records are buffered and posted in batches to
  * `/perf/log`, where the backend writes each one as a structured log line.
  *
- * Sampling is decided once per browser session and kept in sessionStorage. Add `?perf=1` to the URL, or
- * set `localStorage.perf = '1'`, to force it on for an investigation session.
+ * Sampling is decided once per browser session and kept in sessionStorage. Add
+ * `?perf=1` to the URL to force it on for an investigation session.
  */
 
 const ENDPOINT = '/perf/log';
@@ -21,16 +21,8 @@ const SAMPLED_KEY = 'perfSampled';
 const randomValues = (count: number) =>
 	window.crypto.getRandomValues(new Uint32Array(count));
 
-const isForced = (): boolean => {
-	try {
-		return (
-			new URLSearchParams(window.location.search).get('perf') === '1' ||
-			window.localStorage.getItem('perf') === '1'
-		);
-	} catch (e) {
-		return false;
-	}
-};
+const isForced = () =>
+	new URLSearchParams(window.location.search).get('perf') === '1';
 
 const rollSampling = () => randomValues(1)[0] / 2 ** 32 < SAMPLE_RATE;
 

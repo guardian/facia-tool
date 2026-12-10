@@ -2,14 +2,14 @@ describe('perfTelemetry', () => {
 	let fetchSpy: jest.SpyInstance;
 
 	beforeEach(() => {
-		window.localStorage.setItem('perf', '1');
+		window.history.replaceState({}, '', '/?perf=1');
 		jest.resetModules();
 		fetchSpy = jest.spyOn(window, 'fetch').mockResolvedValue({} as Response);
 	});
 
 	afterEach(() => {
 		fetchSpy.mockRestore();
-		window.localStorage.removeItem('perf');
+		window.history.replaceState({}, '', '/');
 	});
 
 	it('records nothing until it has been started', () => {
