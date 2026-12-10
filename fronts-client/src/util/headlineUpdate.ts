@@ -35,23 +35,29 @@ export const hasCapiHeadlineChanged = (
 
 /**
  * Decide whether a save should re-adopt the current CAPI headline as the new
- * baseline. We re-baseline whenever the card is in sync with CAPI either before
- * the save (no custom headline, or custom headline matched CAPI) or after it
- * (the editor has just adopted the current CAPI headline). An unrelated save
- * while a divergent custom headline is in place leaves the baseline untouched,
- * so an outstanding "headline changed" flag is preserved.
+ * baseline. We re-baseline whenever either the card is in sync with CAPI before
+ * the save (no custom headline, or custom headline matched CAPI) or when the card
+ * headline has been updated. A save that leaves the headline field unchanged while a divergent custom headline
+ * is in place leaves the baseline untouched, so an outstanding "headline changed"
+ * flag is preserved.
  */
 export const shouldRebaselineCapiHeadline = (
 	cardHeadlineBeforeSave: string | undefined,
 	cardHeadlineAfterSave: string | undefined,
 	externalHeadline: string | undefined,
 ): boolean => {
+	// if we do not have the latest CAPI headline, do not rebase
 	if (externalHeadline === undefined) {
 		return false;
 	}
+
 	const cardMatchedCapiBeforeSave =
 		cardHeadlineBeforeSave === undefined ||
 		cardHeadlineBeforeSave === externalHeadline;
-	const cardMatchesCapiAfterSave = cardHeadlineAfterSave === externalHeadline;
-	return cardMatchedCapiBeforeSave || cardMatchesCapiAfterSave;
+
+	const cardHeadlineHasBeenUpdated =
+		cardHeadlineBeforeSave !== cardHeadlineAfterSave;
+
+	// If the existing card headline matched the latest CAPI headline or if card headline has been updated, we rebase the CAPI headline
+	return cardMatchedCapiBeforeSave || cardHeadlineHasBeenUpdated;
 };
