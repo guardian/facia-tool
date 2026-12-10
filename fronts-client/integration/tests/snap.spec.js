@@ -23,6 +23,13 @@ const externalGraph = RequestLogger(
   { logResponseBody: true }
 );
 
+test('Open Graph fixture rejects missing or non-string URLs', async t => {
+  for (const query of ['', '?url=', '?url=a&url=bbc', '?url[site]=bbc']) {
+    const response = await t.request(`http://localhost:3456/api/open-graph${query}`);
+    await t.expect(response.status).eql(400);
+  }
+});
+
 test("Drag from 'drag to add text snap' item to create text snap", async t => {
   const firstCollectionSnapCount = await allSnaps(0).count;
   await t

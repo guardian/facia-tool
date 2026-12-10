@@ -66,7 +66,11 @@ module.exports = async () =>
     // Endpoints to snap links - /tone/ & bbc specific to fixtures.
     app.get('/api/preview/tone/*', (req, res) => res.json(snapTag));
     app.get('/api/open-graph', (req, res) => {
-      return req.query.url.includes('bbc')
+      const url = req.query.url;
+      if (typeof url !== 'string' || !url) {
+        return res.status(400).json({ error: 'A single URL is required' });
+      }
+      return url.includes('bbc')
         ? res.json({
             title: 'Business - BBC News',
             description: 'The latest BBC Business News: breaking personal finance, company, financial and economic news, plus insight and analysis into UK and global markets.',
