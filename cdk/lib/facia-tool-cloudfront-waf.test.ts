@@ -33,8 +33,16 @@ const editorialEndpoints = {
 };
 
 describe('The FaciaToolCloudFrontWaf stack', () => {
+	const managedRuleSetsToBlock = [
+		'AWS-AWSManagedRulesLinuxRuleSet',
+		'AWS-AWSManagedRulesAdminProtectionRuleSet',
+		'AWS-AWSManagedRulesAmazonIpReputationList',
+		'AWS-AWSManagedRulesKnownBadInputsRuleSet',
+		'AWS-AWSManagedRulesUnixRuleSet',
+	];
+
 	it.each(['CODE', 'PROD'])(
-		'creates a COUNT-only %s CloudFront WAF and reports its ARN',
+		'enables selected managed rule sets in the %s CloudFront WAF and reports its ARN',
 		(stage) => {
 			const app = new App();
 			const stack = new FaciaToolCloudFrontWaf(
@@ -47,7 +55,7 @@ describe('The FaciaToolCloudFrontWaf stack', () => {
 				},
 			);
 			const template = Template.fromStack(stack);
-			const ruleNames = [
+			const rules = [
 				'AWS-AWSManagedRulesAdminProtectionRuleSet',
 				'AWS-AWSManagedRulesAmazonIpReputationList',
 				'AWS-AWSManagedRulesAnonymousIpList',
@@ -55,29 +63,34 @@ describe('The FaciaToolCloudFrontWaf stack', () => {
 				'AWS-AWSManagedRulesKnownBadInputsRuleSet',
 				'AWS-AWSManagedRulesLinuxRuleSet',
 				'AWS-AWSManagedRulesUnixRuleSet',
-				'AWS-AWSManagedRulesAdminProtectionRuleSet-Header',
-				'AWS-AWSManagedRulesAmazonIpReputationList-Header',
 				'AWS-AWSManagedRulesAnonymousIpList-Header',
 				'AWS-AWSManagedRulesCommonRuleSet-Header',
-				'AWS-AWSManagedRulesKnownBadInputsRuleSet-Header',
-				'AWS-AWSManagedRulesLinuxRuleSet-Header',
-				'AWS-AWSManagedRulesUnixRuleSet-Header',
 				'BodyXssWithoutIframe',
 				'ManagedBodyXssOtherPaths',
-			];
+				'AWS-AWSManagedRulesUnixRuleSet-Editorial',
+				'AWS-AWSManagedRulesUnixRuleSet-Header',
+			] as const;
+			const priorities = [1, 2, 3, 4, 5, 6, 7, 10, 11, 15, 16, 17, 18];
 
 			template.hasResourceProperties('AWS::WAFv2::WebACL', {
 				Name: `Facia-${stage}-WAF`,
 				Scope: 'CLOUDFRONT',
 				DefaultAction: { Allow: {} },
 				Rules: Match.arrayEquals(
-					ruleNames.map((name, index) =>
+					rules.map((name, index) =>
 						Match.objectLike({
 							Name: name,
-							Priority: index + 1,
-							...(index < 7
-								? { OverrideAction: { Count: {} } }
-								: { Action: { Count: Match.anyValue() } }),
+							Priority: priorities[index],
+							...(index < 7 ||
+							name === 'AWS-AWSManagedRulesUnixRuleSet-Editorial'
+								? {
+										OverrideAction: managedRuleSetsToBlock.includes(name)
+											? { None: {} }
+											: { Count: {} },
+									}
+								: name === 'ManagedBodyXssOtherPaths'
+									? { Action: { Block: {} } }
+									: { Action: { Count: Match.anyValue() } }),
 						}),
 					),
 				),
@@ -102,7 +115,75 @@ describe('The FaciaToolCloudFrontWaf stack', () => {
 					}),
 				]),
 			});
+			template.hasResourceProperties('AWS::WAFv2::WebACL', {
+				Rules: Match.arrayWith([
+					Match.objectLike({
+						Name: 'AWS-AWSManagedRulesUnixRuleSet',
+						OverrideAction: { None: {} },
+						Statement: {
+							ManagedRuleGroupStatement: Match.objectLike({
+								Name: 'AWSManagedRulesUnixRuleSet',
+								VendorName: 'AWS',
+								ScopeDownStatement: {
+									NotStatement: { Statement: editorialEndpoints },
+								},
+							}),
+						},
+					}),
+					Match.objectLike({
+						Name: 'AWS-AWSManagedRulesUnixRuleSet-Editorial',
+						OverrideAction: { Count: {} },
+						Statement: {
+							ManagedRuleGroupStatement: Match.objectLike({
+								Name: 'AWSManagedRulesUnixRuleSet',
+								VendorName: 'AWS',
+								ScopeDownStatement: editorialEndpoints,
+							}),
+						},
+					}),
+				]),
+			});
 			template.hasOutput('WebAclArn', {});
+			template.hasResourceProperties('AWS::WAFv2::WebACL', {
+				Rules: Match.arrayWith([
+					Match.objectLike({
+						Name: 'AWS-AWSManagedRulesAnonymousIpList-Header',
+						Action: {
+							Count: {
+								CustomRequestHandling: {
+									InsertHeaders: [{ Name: 'anonymous-ip-list', Value: 'true' }],
+								},
+							},
+						},
+						Statement: {
+							LabelMatchStatement: {
+								Key: 'awswaf:managed:aws:anonymous-ip-list:',
+								Scope: 'NAMESPACE',
+							},
+						},
+					}),
+					Match.objectLike({
+						Name: 'AWS-AWSManagedRulesCommonRuleSet-Header',
+						Action: {
+							Count: {
+								CustomRequestHandling: {
+									InsertHeaders: [{ Name: 'common-rule-set', Value: 'true' }],
+								},
+							},
+						},
+					}),
+					Match.objectLike({
+						Name: 'AWS-AWSManagedRulesUnixRuleSet-Header',
+						Action: {
+							Count: {
+								CustomRequestHandling: {
+									InsertHeaders: [{ Name: 'unix-rule-set', Value: 'true' }],
+								},
+							},
+						},
+					}),
+				]),
+			});
 		},
 	);
 
@@ -158,7 +239,7 @@ describe('The FaciaToolCloudFrontWaf stack', () => {
 				{
 					Name: 'ManagedBodyXssOtherPaths',
 					Priority: 16,
-					Action: { Count: {} },
+					Action: { Block: {} },
 					Statement: {
 						AndStatement: {
 							Statements: [

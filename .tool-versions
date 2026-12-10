@@ -1,4 +1,4 @@
-java                   corretto-11.0.25.9.1
+java                   corretto-11
 github:guardian/devenv 20261125-075550
 nodejs                 16.20.2
 sbt                    1

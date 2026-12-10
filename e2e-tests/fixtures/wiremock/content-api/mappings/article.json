@@ -1,5 +1,5 @@
 {
-  "request": { "method": "GET", "urlPath": "/e2e/article" },
+  "request": { "method": "GET", "urlPathPattern": "/(internal-code/page/100001|e2e/article)" },
   "response": {
     "status": 200,
     "headers": { "Content-Type": "application/json" },

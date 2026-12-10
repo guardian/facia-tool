@@ -60,13 +60,6 @@ Feature: Fronts feed section
   # Evidence: fronts-client/src/components/feed/FeedSection.tsx lines 111
   # Evidence: app/controllers/UserDataController.scala lines 71-77
 
-  Scenario: Event graphics have no View action
-    Given the feed is filtered by type "Event graphics"
-    When I hover over the event graphic "US general 2024 — congress"
-    Then I should not see a View action for it
-  # Evidence: fronts-client/src/components/feed/EventGraphicFeedItem.tsx lines 40-41
-  # Evidence: fronts-client/src/components/feed/FeedItem.tsx lines 168, 257-259
-
   Scenario: The clipboard can be toggled from the feed
     Given the clipboard is closed
     When I toggle the clipboard

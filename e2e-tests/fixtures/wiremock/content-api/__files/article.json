@@ -9,7 +9,10 @@
       "webUrl": "https://www.theguardian.com/e2e/article",
       "apiUrl": "https://content.guardianapis.com/e2e/article",
       "isHosted": false,
+      "tags": [],
+      "references": [],
       "fields": {
+        "internalPageCode": "100001",
         "headline": "Synthetic E2E article",
         "trailText": "Synthetic content used only by the local test stack",
         "thumbnail": "/assets/fronts-client-v2/favicon/favicon-32x32.png",
