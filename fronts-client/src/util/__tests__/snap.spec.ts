@@ -6,6 +6,7 @@ import {
 	createAtomSnap,
 } from 'util/snap';
 import fetchMock from 'fetch-mock';
+import bbcOpenGraph from 'fixtures/bbcOpenGraph.json';
 import { capiAtom } from 'fixtures/capiAtom.js';
 import {
 	CAPIInteractiveAtomResponse,
@@ -86,12 +87,7 @@ describe('utils/snap', () => {
 			fetchMock.once(
 				'/api/open-graph?url=' +
 					encodeURIComponent('https://www.bbc.co.uk/news'),
-				{
-					title: 'Business - BBC News',
-					description:
-						'The latest BBC Business News: breaking personal finance, company, financial and economic news, plus insight and analysis into UK and global markets.',
-					siteName: 'BBC News',
-				},
+				bbcOpenGraph,
 			);
 			const linkSnap = await createSnap('https://www.bbc.co.uk/news');
 			expect(linkSnap).toEqual({

@@ -12,6 +12,7 @@ import configureStore from 'util/configureStore';
 import { selectOptionsModalOptions } from 'selectors/modalSelectors';
 import { selectCard } from 'selectors/shared';
 import capiInteractiveAtomResponse from 'fixtures/capiInteractiveAtomResponse';
+import bbcOpenGraph from 'fixtures/bbcOpenGraph.json';
 import { startOptionsModal } from 'actions/OptionsModal';
 import noop from 'lodash/noop';
 import { hasWhitelistedParams } from 'util/url';
@@ -26,11 +27,6 @@ const guardianGraph = {
 	title: 'European Union | World news | The Guardian',
 	description: null,
 	siteName: null,
-};
-const bbcGraph = {
-	title: 'Business - BBC News',
-	description: 'BBC News',
-	siteName: 'BBC News',
 };
 
 describe('Snap cards actions', () => {
@@ -55,7 +51,7 @@ describe('Snap cards actions', () => {
 					results: [],
 				},
 			});
-			fetchMock.mock(graphUrl('https://bbc.co.uk/some/page'), bbcGraph);
+			fetchMock.mock(graphUrl('https://bbc.co.uk/some/page'), bbcOpenGraph);
 			const store = mockStore(initialState);
 			await store.dispatch(
 				createArticleEntitiesFromDrop(
@@ -77,7 +73,7 @@ describe('Snap cards actions', () => {
 			});
 			fetchMock.mock(
 				graphUrl('https://bbc.co.uk/some/page?great=true'),
-				bbcGraph,
+				bbcOpenGraph,
 			);
 			const store = mockStore(initialState);
 			await store.dispatch(
