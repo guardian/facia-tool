@@ -1,5 +1,5 @@
 import pandaFetch from 'services/pandaFetch';
-import { isGuardianWebsiteUrl, getHostname } from './url';
+import escape from 'lodash/escape';
 import { attemptFriendlyErrorMessage } from './error';
 
 interface OpenGraphData {
@@ -8,36 +8,28 @@ interface OpenGraphData {
 	siteName: string | undefined;
 }
 
+const escapeMetadata = (value: string) =>
+	escape(value)
+		.replace(/&#39;/g, "'")
+		.replace(/&quot;/g, '"');
+
 export default async function (url: string): Promise<OpenGraphData> {
-	const isOnSite = isGuardianWebsiteUrl(url);
 	try {
 		const response = await pandaFetch(
-			'/http/proxy/' + url + (isOnSite ? '?view=mobile' : ''),
+			'/api/open-graph?url=' + encodeURIComponent(url),
 		);
-		const content = await response.text();
-		const doc = document.createElement('div');
-		doc.innerHTML = content;
-
-		const graph: { [id: string]: string | null } = {};
-		Array.from(doc.querySelectorAll('meta[property^="og:"]')).forEach((tag) => {
-			const attributeKey = (tag.getAttribute('property') || '').replace(
-				/^og\:/,
-				'',
-			);
-			if (attributeKey) {
-			}
-			graph[attributeKey] = tag.getAttribute('content');
-		});
-
-		const titleTag = doc.querySelector('title');
-		const title = titleTag ? titleTag.innerHTML.trim() : undefined;
-
+		const graph: {
+			title: string | null;
+			description: string | null;
+			siteName: string | null;
+		} = await response.json();
 		return {
-			title: graph.title || title,
-			description: graph.description || undefined,
-			siteName: !isOnSite
-				? graph.site_name || getHostname(url).replace(/^www\./, '')
-				: undefined,
+			title: graph.title === null ? undefined : escapeMetadata(graph.title),
+			description:
+				graph.description === null
+					? undefined
+					: escapeMetadata(graph.description),
+			siteName: graph.siteName ?? undefined,
 		};
 	} catch (error) {
 		throw new Error(
