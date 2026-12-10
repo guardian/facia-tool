@@ -68,9 +68,8 @@ test.requestHooks(externalGraph)('Snap Links - External', async t => {
     .expect(frontDropZone().count)
     .eql(frontDropsCount + 2)
     .expect(frontSnapLink(0).textContent)
-    .contains('Business - BBC News')
-    .expect(externalGraph.requests.length)
-    .gte(1);
+    .contains('Business - BBC News');
+  await t.expect(externalGraph.count(() => true)).gte(1);
   const graph = JSON.parse(externalGraph.requests[0].response.body.toString());
   await t.expect(graph).eql({
     title: 'Business - BBC News',

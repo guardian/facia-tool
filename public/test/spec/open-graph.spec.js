@@ -73,22 +73,22 @@ describe('Open Graph', function () {
             expect(error.message).toMatch(/unable to fetch/i);
             done();
         });
+    });
 
-        it('escapes untrusted metadata for HTML-rendered fields', function (done) {
-            this.scope({
-                url: '/api/open-graph*',
-                status: 200,
-                responseText: {
-                    title: '<img src=x onerror=alert(1)>',
-                    description: '<script>alert(1)</script>',
-                    siteName: 'Example'
-                }
-            });
-
-            openGraph('https://example.com').then(response => {
-                expect(response.title).toBe('&lt;img src=x onerror=alert(1)&gt;');
-                expect(response.description).toBe('&lt;script&gt;alert(1)&lt;/script&gt;');
-            }).then(() => done()).catch(done.fail);
+    it('escapes untrusted metadata for HTML-rendered fields', function (done) {
+        this.scope({
+            url: '/api/open-graph*',
+            status: 200,
+            responseText: {
+                title: '<img src=x onerror=alert(1)>',
+                description: '<script>alert(1)</script>',
+                siteName: 'Example'
+            }
         });
+
+        openGraph('https://example.com').then(response => {
+            expect(response.title).toBe('&lt;img src=x onerror=alert(1)&gt;');
+            expect(response.description).toBe('&lt;script&gt;alert(1)&lt;/script&gt;');
+        }).then(() => done()).catch(done.fail);
     });
 });

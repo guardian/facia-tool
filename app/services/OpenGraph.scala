@@ -36,11 +36,12 @@ object OpenGraph {
   class InvalidDestination(message: String) extends IOException(message)
 
   def validateUrl(value: String): URI = {
-    val uri = try new URI(value.takeWhile(_ != '#'))
-    catch {
-      case _: java.net.URISyntaxException =>
-        throw new InvalidDestination("Invalid URL")
-    }
+    val uri =
+      try new URI(value.takeWhile(_ != '#'))
+      catch {
+        case _: java.net.URISyntaxException =>
+          throw new InvalidDestination("Invalid URL")
+      }
     val scheme = Option(uri.getScheme).map(_.toLowerCase(Locale.ROOT))
     if (
       !scheme.exists(s => s == "http" || s == "https") ||
@@ -76,8 +77,10 @@ object OpenGraph {
     }
   }
 
-  def checkedAddresses(host: String, resolve: String => Array[InetAddress])
-      : Array[InetAddress] = {
+  def checkedAddresses(
+      host: String,
+      resolve: String => Array[InetAddress]
+  ): Array[InetAddress] = {
     val addresses = resolve(host)
     if (addresses.isEmpty || !addresses.forall(isPublic))
       throw new UnknownHostException("Destination is not public")
@@ -86,11 +89,16 @@ object OpenGraph {
 
   def parse(bytes: Array[Byte], url: URI): OpenGraphData = {
     val doc = Jsoup.parse(new ByteArrayInputStream(bytes), null, url.toString)
-    val graph = doc.select("meta[property^=og:]").asScala
-      .map(tag => tag.attr("property") -> Option(tag.attr("content")).filter(_.nonEmpty))
+    val graph = doc
+      .select("meta[property^=og:]")
+      .asScala
+      .map(tag =>
+        tag.attr("property") -> Option(tag.attr("content")).filter(_.nonEmpty)
+      )
       .toMap
     def field(name: String): Option[String] = graph.get(name).flatten
-    val title = field("og:title").orElse(Option(doc.title().trim).filter(_.nonEmpty))
+    val title =
+      field("og:title").orElse(Option(doc.title().trim).filter(_.nonEmpty))
     val host = url.getHost.toLowerCase(Locale.ROOT)
     val isGuardian = host == "theguardian.com" || host == "www.theguardian.com"
     OpenGraphData(
@@ -103,18 +111,21 @@ object OpenGraph {
 
   def fetch(value: String): OpenGraphData = {
     val original = validateUrl(value)
-    val deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(15)
+    val deadline =
+      System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(15)
     val resolver = new DnsResolver {
       override def resolve(host: String): Array[InetAddress] =
         checkedAddresses(host, InetAddress.getAllByName)
     }
-    val config = RequestConfig.custom()
+    val config = RequestConfig
+      .custom()
       .setConnectTimeout(5000)
       .setConnectionRequestTimeout(5000)
       .setSocketTimeout(5000)
       .setRedirectsEnabled(false)
       .build()
-    val client = HttpClients.custom()
+    val client = HttpClients
+      .custom()
       .setDnsResolver(resolver)
       .setDefaultRequestConfig(config)
       .disableRedirectHandling()
@@ -125,7 +136,8 @@ object OpenGraph {
       var current = original
       var redirects = 0
       while (true) {
-        if (System.nanoTime() >= deadline) throw new IOException("Upstream request timed out")
+        if (System.nanoTime() >= deadline)
+          throw new IOException("Upstream request timed out")
         val response = client.execute(new HttpGet(current))
         try {
           val status = response.getStatusLine.getStatusCode
@@ -133,11 +145,14 @@ object OpenGraph {
             val location = Option(response.getFirstHeader("Location"))
               .map(_.getValue)
               .getOrElse(throw new IOException("Redirect missing location"))
-            if (redirects >= maxRedirects) throw new IOException("Too many redirects")
-            current = try validateUrl(current.resolve(location).toString)
-            catch {
-              case _: IllegalArgumentException => throw new IOException("Invalid redirect")
-            }
+            if (redirects >= maxRedirects)
+              throw new IOException("Too many redirects")
+            current =
+              try validateUrl(current.resolve(location).toString)
+              catch {
+                case _: IllegalArgumentException =>
+                  throw new IOException("Invalid redirect")
+              }
             redirects += 1
           } else if (status >= 200 && status < 300) {
             val entity = Option(response.getEntity)
@@ -149,7 +164,8 @@ object OpenGraph {
             val buffer = new Array[Byte](8192)
             var count = input.read(buffer)
             while (count != -1) {
-              if (System.nanoTime() >= deadline) throw new IOException("Upstream request timed out")
+              if (System.nanoTime() >= deadline)
+                throw new IOException("Upstream request timed out")
               if (output.size() + count > maxBytes)
                 throw new IOException("Upstream response too large")
               output.write(buffer, 0, count)
