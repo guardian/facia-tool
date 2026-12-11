@@ -5,7 +5,7 @@ import java.net.{InetAddress, URI}
 import java.util.Locale
 
 import org.apache.http.client.config.RequestConfig
-import org.apache.http.client.methods.HttpGet
+import org.apache.http.client.methods.{CloseableHttpResponse, HttpGet}
 import org.apache.http.conn.DnsResolver
 import org.apache.http.impl.client.{CloseableHttpClient, HttpClients}
 import org.jsoup.Jsoup
@@ -37,16 +37,54 @@ object OpenGraph {
   private def couldBeIpAddress(host: String): Boolean =
     host.startsWith("[") || host.matches("[0-9.]+")
 
-  private def validateIpAddress(host: String): Unit = {
-    PublicAddress.checked(host, InetAddress.getAllByName)
-    ()
-  }
+  private def validateIpLiteralIfPresent(host: String): Unit =
+    if (couldBeIpAddress(host)) {
+      PublicAddress.checked(host, InetAddress.getAllByName)
+      ()
+    }
 
   private def isRedirect(status: Int): Boolean =
     (status >= 301 && status <= 303) || status == 307 || status == 308
 
   private def isSuccess(status: Int): Boolean =
     status >= 200 && status < 300
+
+  private def redirectDestination(
+      response: CloseableHttpResponse,
+      current: URI,
+      redirects: Int
+  ): URI = {
+    val location = Option(response.getFirstHeader("Location"))
+      .map(_.getValue)
+      .getOrElse(throw new IOException("Redirect missing location"))
+    if (redirects >= maxRedirects)
+      throw new IOException("Too many redirects")
+    try validateUrl(current.resolve(location).toString)
+    catch {
+      case _: IllegalArgumentException =>
+        throw new IOException("Invalid redirect")
+    }
+  }
+
+  private def parseResponse(
+      response: CloseableHttpResponse,
+      original: URI,
+      deadline: Long
+  ): OpenGraphData = {
+    val entity = Option(response.getEntity)
+      .getOrElse(throw new IOException("Empty upstream response"))
+    val input = entity.getContent
+    val output = new ByteArrayOutputStream()
+    val buffer = new Array[Byte](8192)
+    var count = input.read(buffer)
+    while (count != -1) {
+      if (System.nanoTime() >= deadline)
+        throw new IOException("Upstream request timed out")
+      output.write(buffer, 0, count)
+      count = input.read(buffer)
+    }
+    parse(output.toByteArray, original)
+  }
 
   def validateUrl(value: String): URI = {
     val uri =
@@ -127,39 +165,15 @@ object OpenGraph {
     while (true) {
       if (System.nanoTime() >= deadline)
         throw new IOException("Upstream request timed out")
-      val host = current.getHost
-      if (couldBeIpAddress(host))
-        validateIpAddress(host)
+      validateIpLiteralIfPresent(current.getHost)
       val response = client.execute(new HttpGet(current))
       try {
         val status = response.getStatusLine.getStatusCode
         if (isRedirect(status)) {
-          val location = Option(response.getFirstHeader("Location"))
-            .map(_.getValue)
-            .getOrElse(throw new IOException("Redirect missing location"))
-          if (redirects >= maxRedirects)
-            throw new IOException("Too many redirects")
-          current =
-            try validateUrl(current.resolve(location).toString)
-            catch {
-              case _: IllegalArgumentException =>
-                throw new IOException("Invalid redirect")
-            }
+          current = redirectDestination(response, current, redirects)
           redirects += 1
         } else if (isSuccess(status)) {
-          val entity = Option(response.getEntity)
-            .getOrElse(throw new IOException("Empty upstream response"))
-          val input = entity.getContent
-          val output = new ByteArrayOutputStream()
-          val buffer = new Array[Byte](8192)
-          var count = input.read(buffer)
-          while (count != -1) {
-            if (System.nanoTime() >= deadline)
-              throw new IOException("Upstream request timed out")
-            output.write(buffer, 0, count)
-            count = input.read(buffer)
-          }
-          return parse(output.toByteArray, original)
+          return parseResponse(response, original, deadline)
         } else throw new IOException(s"Upstream returned HTTP $status")
       } finally response.close()
     }

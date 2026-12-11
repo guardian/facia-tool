@@ -87,6 +87,37 @@ class OpenGraphFetchTest extends FreeSpec with Matchers with MockitoSugar {
       verify(client, times(2)).execute(any[HttpUriRequest])
     }
 
+    "rejects a redirect without a location and closes the response" in {
+      val client = mock[CloseableHttpClient]
+      val response = mock[CloseableHttpResponse]
+      when(client.execute(any[HttpUriRequest])).thenReturn(response)
+      when(response.getStatusLine)
+        .thenReturn(new BasicStatusLine(HttpVersion.HTTP_1_1, 302, "Found"))
+
+      val error = intercept[java.io.IOException] {
+        OpenGraph.fetchWithClient("https://example.com/", client)
+      }
+      error.getMessage should be("Redirect missing location")
+      verify(response).close()
+    }
+
+    "stops after the redirect limit" in {
+      val client = mock[CloseableHttpClient]
+      val response = mock[CloseableHttpResponse]
+      when(client.execute(any[HttpUriRequest])).thenReturn(response)
+      when(response.getStatusLine)
+        .thenReturn(new BasicStatusLine(HttpVersion.HTTP_1_1, 302, "Found"))
+      when(response.getFirstHeader("Location"))
+        .thenReturn(new BasicHeader("Location", "/next"))
+
+      val error = intercept[java.io.IOException] {
+        OpenGraph.fetchWithClient("https://example.com/", client)
+      }
+      error.getMessage should be("Too many redirects")
+      verify(client, times(6)).execute(any[HttpUriRequest])
+      verify(response, times(6)).close()
+    }
+
     "does not connect to a loopback destination" in {
       val server = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
       server.setSoTimeout(250)
