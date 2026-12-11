@@ -129,16 +129,12 @@ describe('Clipboard', function () {
                     url: /\/api\/proxy\/\?/,
                     status: 404
                 }, {
-                    url: /\/http\/proxy\/.*twitter\.com\/piuccio/,
-                    responseText: `
-                        <html>
-                            <head>
-                                <meta property="og:title" content="OG Title" />
-                                <meta property="og:description" content="Description" />
-                            </head>
-                            <body></body>
-                        </html>
-                    `,
+                    url: '/api/open-graph?url=' + encodeURIComponent('http://twitter.com/piuccio'),
+                    responseText: {
+                        title: 'OG Title',
+                        description: 'Description',
+                        siteName: 'twitter.com'
+                    },
                     onAfterComplete: resolve
                 });
 

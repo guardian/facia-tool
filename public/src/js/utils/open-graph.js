@@ -1,34 +1,25 @@
 import * as authedAjax from 'modules/authed-ajax';
-import isGuardianUrl from 'utils/is-guardian-url';
-import urlHost from 'utils/url-host';
+import _ from 'underscore';
+
+function escapeMetadata(value) {
+    return _.escape(value).replace(/&#x27;/g, '\'').replace(/&quot;/g, '"');
+}
 
 export default function (url) {
-    const isOnSite = isGuardianUrl(url);
-
     return authedAjax.request({
-        url: '/http/proxy/' + url + (isOnSite ? '?view=mobile' : ''),
-        type: 'GET'
+        url: '/api/open-graph?url=' + encodeURIComponent(url),
+        type: 'GET',
+        dataType: 'json'
     })
     .then(response => {
-        const doc = document.createElement('div');
-        doc.innerHTML = response;
-
-        const graph = {};
-        Array.prototype.forEach.call(doc.querySelectorAll('meta[property^="og:"]'), tag => {
-            graph[tag.getAttribute('property').replace(/^og:/, '')] = tag.getAttribute('content');
-        });
-
-        const titleTag = doc.querySelector('title');
-        const title = titleTag ? titleTag.innerHTML.trim() : undefined;
-
         const map = {
-            title: graph.title || title
+            title: response.title == null ? undefined : escapeMetadata(response.title)
         };
-        if (graph.description) {
-            map.description = graph.description;
+        if (response.description) {
+            map.description = escapeMetadata(response.description);
         }
-        if (!isOnSite) {
-            map.siteName = graph.site_name || urlHost(url).replace(/^www\./, '');
+        if (response.siteName) {
+            map.siteName = response.siteName;
         }
 
         return map;

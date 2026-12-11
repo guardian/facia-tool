@@ -5,9 +5,8 @@ import {
 	createSnap,
 	createAtomSnap,
 } from 'util/snap';
-import tagPageHtml from 'fixtures/guardianTagPage';
 import fetchMock from 'fetch-mock';
-import bbcSectionPage from 'fixtures/bbcSectionPage';
+import bbcOpenGraph from 'fixtures/bbcOpenGraph.json';
 import { capiAtom } from 'fixtures/capiAtom.js';
 import {
 	CAPIInteractiveAtomResponse,
@@ -61,8 +60,13 @@ describe('utils/snap', () => {
 	describe('convertToLinkSnap', () => {
 		it("should create a snap of type 'link' given an internal link", async () => {
 			fetchMock.once(
-				'/http/proxy/https://www.theguardian.com/world/eu?view=mobile',
-				tagPageHtml,
+				'/api/open-graph?url=' +
+					encodeURIComponent('https://www.theguardian.com/world/eu'),
+				{
+					title: 'European Union | World news | The Guardian',
+					description: null,
+					siteName: null,
+				},
 			);
 			const linkSnap = await createSnap('https://www.theguardian.com/world/eu');
 			expect(linkSnap).toEqual({
@@ -80,15 +84,19 @@ describe('utils/snap', () => {
 			});
 		});
 		it("should create a snap of type 'link' given an external link", async () => {
-			fetchMock.once('/http/proxy/https:/www.bbc.co.uk/news', bbcSectionPage);
-			const linkSnap = await createSnap('https:/www.bbc.co.uk/news');
+			fetchMock.once(
+				'/api/open-graph?url=' +
+					encodeURIComponent('https://www.bbc.co.uk/news'),
+				bbcOpenGraph,
+			);
+			const linkSnap = await createSnap('https://www.bbc.co.uk/news');
 			expect(linkSnap).toEqual({
 				frontPublicationDate: 1487076708000,
 				id: 'snap/1487076708000',
 				meta: {
 					byline: 'BBC News',
 					headline: 'Business - BBC News',
-					href: 'https:/www.bbc.co.uk/news',
+					href: 'https://www.bbc.co.uk/news',
 					showByline: true,
 					snapType: 'link',
 					trailText:
@@ -96,6 +104,30 @@ describe('utils/snap', () => {
 				},
 				uuid: 'uuid',
 			});
+		});
+		it('escapes markup in HTML-rendered fields', async () => {
+			const url = 'https://www.example.com/page';
+			fetchMock.once('/api/open-graph?url=' + encodeURIComponent(url), {
+				title: '<strong>Headline</strong>',
+				description: '<em>Description</em>',
+				siteName: 'Example',
+			});
+			const snap = await createSnap(url);
+			expect(snap.meta.headline).toBe('&lt;strong&gt;Headline&lt;/strong&gt;');
+			expect(snap.meta.trailText).toBe('&lt;em&gt;Description&lt;/em&gt;');
+		});
+		it('keeps quotes readable while escaping markup', async () => {
+			const url = 'https://www.example.com/quotes';
+			fetchMock.once('/api/open-graph?url=' + encodeURIComponent(url), {
+				title: `The "example" isn't plain <strong>text</strong>`,
+				description: "It hasn't changed",
+				siteName: 'Example',
+			});
+			const snap = await createSnap(url);
+			expect(snap.meta.headline).toBe(
+				`The "example" isn't plain &lt;strong&gt;text&lt;/strong&gt;`,
+			);
+			expect(snap.meta.trailText).toBe("It hasn't changed");
 		});
 	});
 
