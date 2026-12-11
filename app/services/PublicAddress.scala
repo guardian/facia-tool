@@ -17,18 +17,18 @@ object PublicAddress {
   }
 
   private def isReservedIpv4(bytes: Array[Int]): Boolean = {
-    val a = bytes(0)
-    val b = bytes(1)
-    val c = bytes(2)
-    a == 0 || // 0.0.0.0/8: this network
-    a >= 240 || // 240.0.0.0/4: reserved and limited broadcast
-    (a == 100 && b >= 64 && b <= 127) || // 100.64.0.0/10: shared
-    (a == 192 && b == 0 && c == 0) || // 192.0.0.0/24: protocol assignments
-    (a == 192 && b == 0 && c == 2) || // 192.0.2.0/24: documentation
-    (a == 192 && b == 88 && c == 99) || // 192.88.99.0/24: deprecated relay
-    (a == 198 && (b == 18 || b == 19)) || // 198.18.0.0/15: benchmarking
-    (a == 198 && b == 51 && c == 100) || // 198.51.100.0/24: documentation
-    (a == 203 && b == 0 && c == 113) // 203.0.113.0/24: documentation
+    val firstPart = bytes(0)
+    val secondPart = bytes(1)
+    val thirdPart = bytes(2)
+    firstPart == 0 || // 0.0.0.0/8: this network
+    firstPart >= 240 || // 240.0.0.0/4: reserved and limited broadcast
+    (firstPart == 100 && secondPart >= 64 && secondPart <= 127) || // 100.64.0.0/10: shared
+    (firstPart == 192 && secondPart == 0 && thirdPart == 0) || // 192.0.0.0/24: protocol assignments
+    (firstPart == 192 && secondPart == 0 && thirdPart == 2) || // 192.0.2.0/24: documentation
+    (firstPart == 192 && secondPart == 88 && thirdPart == 99) || // 192.88.99.0/24: deprecated relay
+    (firstPart == 198 && (secondPart == 18 || secondPart == 19)) || // 198.18.0.0/15: benchmarking
+    (firstPart == 198 && secondPart == 51 && thirdPart == 100) || // 198.51.100.0/24: documentation
+    (firstPart == 203 && secondPart == 0 && thirdPart == 113) // 203.0.113.0/24: documentation
   }
 
   private def isAllowedIpv6(bytes: Array[Int]): Boolean = {
