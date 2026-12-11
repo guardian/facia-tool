@@ -1,12 +1,21 @@
 package services
 
 import java.io.ByteArrayInputStream
-import java.net.{InetAddress, ServerSocket, SocketTimeoutException}
+import java.net.{
+  InetAddress,
+  InetSocketAddress,
+  ServerSocket,
+  SocketTimeoutException,
+  UnknownHostException
+}
 import java.nio.charset.StandardCharsets
+import java.util.concurrent.atomic.AtomicInteger
 
+import com.sun.net.httpserver.{HttpHandler, HttpServer}
+import org.apache.http.conn.DnsResolver
 import org.apache.http.client.methods.{CloseableHttpResponse, HttpUriRequest}
 import org.apache.http.entity.InputStreamEntity
-import org.apache.http.impl.client.CloseableHttpClient
+import org.apache.http.impl.client.{CloseableHttpClient, HttpClients}
 import org.apache.http.message.{BasicHeader, BasicStatusLine}
 import org.apache.http.HttpVersion
 import org.mockito.ArgumentMatchers.any
@@ -107,6 +116,51 @@ class OpenGraphFetchTest extends FreeSpec with Matchers with MockitoSugar {
         resolutions should be > 0
         intercept[SocketTimeoutException](server.accept())
       } finally server.close()
+    }
+
+    "blocks a hostname resolving to a reachable private page" in {
+      val loopback = InetAddress.getByName("127.0.0.1")
+      val server = HttpServer.create(new InetSocketAddress(loopback, 0), 0)
+      val requests = new AtomicInteger(0)
+      val body =
+        "<title>Private test page</title>".getBytes(StandardCharsets.UTF_8)
+      server.createContext(
+        "/",
+        new HttpHandler {
+          override def handle(
+              exchange: com.sun.net.httpserver.HttpExchange
+          ): Unit = {
+            requests.incrementAndGet()
+            exchange.sendResponseHeaders(200, body.length.toLong)
+            val output = exchange.getResponseBody
+            try output.write(body)
+            finally output.close()
+          }
+        }
+      )
+      server.start()
+      val url = s"http://example.test:${server.getAddress.getPort}/"
+      val resolver = new DnsResolver {
+        override def resolve(host: String): Array[InetAddress] = Array(loopback)
+      }
+      val unrestrictedClient = HttpClients
+        .custom()
+        .setDnsResolver(resolver)
+        .disableRedirectHandling()
+        .build()
+      try {
+        val result = OpenGraph.fetchWithClient(url, unrestrictedClient)
+        result.title should be(Some("Private test page"))
+        requests.get() should be(1)
+
+        intercept[UnknownHostException] {
+          OpenGraph.fetch(url, _ => Array(loopback))
+        }
+        requests.get() should be(1)
+      } finally {
+        unrestrictedClient.close()
+        server.stop(0)
+      }
     }
   }
 }
