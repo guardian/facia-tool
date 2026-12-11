@@ -13,10 +13,6 @@ describe('Fronts actions', () => {
 		afterEach(() => fetchMock.flush());
 		it('should fetch all of the front collections, mark <n> first collections as open, and fetch articles and their analytics data for <n> first collections', async () => {
 			fetchMock.postOnce('/collections', scJohnsonPartnerZoneCollection);
-			fetchMock.post('begin:/stories-visible', {
-				desktop: 2,
-				mobile: 4,
-			});
 			fetchMock.once(
 				'begin:/api/preview/search?ids=internal-code/page/5607373,internal-code/page/5607569',
 				articlesForScJohnsonPartnerZone,

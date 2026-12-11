@@ -49,11 +49,18 @@ describe('Collection actions', () => {
 		it('should issue a collection update', async () => {
 			const collection: any =
 				stateWithCollection.collections.data.exampleCollection;
-			fetchMock.once('/v2Edits', collection, {
-				headers: { 'Content-Type': 'application/json' },
-				method: 'POST',
-			});
-			fetchMock.once('/stories-visible/type', {});
+			fetchMock.once(
+				'/v2Edits',
+				{
+					id: 'exampleCollection',
+					collection,
+					storiesVisibleByStage: { draft: { desktop: 2, mobile: 4 } },
+				},
+				{
+					headers: { 'Content-Type': 'application/json' },
+					method: 'POST',
+				},
+			);
 			const store = mockStore({
 				config,
 				...stateWithCollection,
@@ -76,7 +83,7 @@ describe('Collection actions', () => {
 				type: 'FETCH_VISIBLE_ARTICLES_SUCCESS',
 				payload: {
 					collectionId: 'exampleCollection',
-					visibleArticles: {},
+					visibleArticles: { desktop: 2, mobile: 4 },
 					stage: 'draft',
 				},
 			});
