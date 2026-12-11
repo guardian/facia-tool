@@ -5,6 +5,7 @@ import {
 	renameEditionsCollection,
 	updateCollectionRegions,
 } from 'services/editionsApi';
+import { CollectionResponse } from 'types/FaciaApi';
 import { runStrategy } from './run-strategy';
 import { CollectionWithNestedArticles } from 'types/Collection';
 import { EditionsCollection } from 'types/Edition';
@@ -49,7 +50,7 @@ const updateCollectionStrategy = (
 	};
 	const curatedPlatformStrategy = selectStrategy();
 
-	return runStrategy<void>(state, {
+	return runStrategy<Promise<CollectionResponse | void> | null>(state, {
 		front: () => updateCollection(id)(collection),
 		edition: curatedPlatformStrategy,
 		feast: curatedPlatformStrategy,
