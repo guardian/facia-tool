@@ -70,7 +70,7 @@ const reducer = (
 			const prevVisibilities = collectionVisibilities[collectionId] || {};
 			if (
 				visibleArticles.mobile === prevVisibilities.mobile &&
-				visibleArticles.desktop === visibleArticles.desktop
+				visibleArticles.desktop === prevVisibilities.desktop
 			) {
 				return newState;
 			}
