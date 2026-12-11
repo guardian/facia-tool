@@ -66,6 +66,7 @@ resolvers ++= Seq(
 libraryDependencies ++= Seq(
   ws,
   "org.jsoup" % "jsoup" % "1.24.1",
+  "org.apache.httpcomponents" % "httpclient" % "4.5.14",
   filters,
   evolutions,
   jdbc,

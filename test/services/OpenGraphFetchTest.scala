@@ -1,0 +1,112 @@
+package services
+
+import java.io.ByteArrayInputStream
+import java.net.{InetAddress, ServerSocket, SocketTimeoutException}
+import java.nio.charset.StandardCharsets
+
+import org.apache.http.client.methods.{CloseableHttpResponse, HttpUriRequest}
+import org.apache.http.entity.InputStreamEntity
+import org.apache.http.impl.client.CloseableHttpClient
+import org.apache.http.message.{BasicHeader, BasicStatusLine}
+import org.apache.http.HttpVersion
+import org.mockito.ArgumentMatchers.any
+import org.mockito.Mockito.{times, verify, when}
+import org.scalatest.{FreeSpec, Matchers}
+import org.scalatestplus.mockito.MockitoSugar
+
+class OpenGraphFetchTest extends FreeSpec with Matchers with MockitoSugar {
+  "Open Graph fetch" - {
+    "accepts pages larger than 2 MiB" in {
+      val client = mock[CloseableHttpClient]
+      val response = mock[CloseableHttpResponse]
+      val body = "<title>Large page</title>" + (" " * (2 * 1024 * 1024))
+      when(client.execute(any[HttpUriRequest])).thenReturn(response)
+      when(response.getStatusLine)
+        .thenReturn(new BasicStatusLine(HttpVersion.HTTP_1_1, 200, "OK"))
+      when(response.getEntity).thenReturn(
+        new InputStreamEntity(
+          new ByteArrayInputStream(body.getBytes(StandardCharsets.UTF_8))
+        )
+      )
+
+      OpenGraph
+        .fetchWithClient("https://example.com/page", client)
+        .title should be(
+        Some("Large page")
+      )
+    }
+
+    "rejects a redirect to a private address before connecting" in {
+      val client = mock[CloseableHttpClient]
+      val response = mock[CloseableHttpResponse]
+      when(client.execute(any[HttpUriRequest])).thenReturn(response)
+      when(response.getStatusLine).thenReturn(
+        new BasicStatusLine(HttpVersion.HTTP_1_1, 302, "Found")
+      )
+      when(response.getFirstHeader("Location"))
+        .thenReturn(new BasicHeader("Location", "http://127.0.0.1/"))
+
+      intercept[java.io.IOException] {
+        OpenGraph.fetchWithClient("https://example.com/", client)
+      }
+      verify(client, times(1)).execute(any[HttpUriRequest])
+      verify(response).close()
+    }
+
+    "follows a public redirect and keeps the original hostname fallback" in {
+      val client = mock[CloseableHttpClient]
+      val redirect = mock[CloseableHttpResponse]
+      val response = mock[CloseableHttpResponse]
+      when(client.execute(any[HttpUriRequest])).thenReturn(redirect, response)
+      when(redirect.getStatusLine)
+        .thenReturn(new BasicStatusLine(HttpVersion.HTTP_1_1, 302, "Found"))
+      when(redirect.getFirstHeader("Location"))
+        .thenReturn(new BasicHeader("Location", "https://other.example/page"))
+      when(response.getStatusLine)
+        .thenReturn(new BasicStatusLine(HttpVersion.HTTP_1_1, 200, "OK"))
+      when(response.getEntity).thenReturn(
+        new InputStreamEntity(
+          new ByteArrayInputStream(
+            "<title>Redirected page</title>".getBytes(StandardCharsets.UTF_8)
+          )
+        )
+      )
+
+      OpenGraph.fetchWithClient("https://example.com/", client) should be(
+        OpenGraphData(Some("Redirected page"), None, Some("example.com"))
+      )
+      verify(client, times(2)).execute(any[HttpUriRequest])
+    }
+
+    "does not connect to a loopback destination" in {
+      val server = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
+      server.setSoTimeout(250)
+      try {
+        intercept[java.io.IOException] {
+          OpenGraph.fetch(s"http://127.0.0.1:${server.getLocalPort}/")
+        }
+        intercept[SocketTimeoutException](server.accept())
+      } finally server.close()
+    }
+
+    "does not connect when DNS resolves a hostname to a private address" in {
+      val loopback = InetAddress.getByName("127.0.0.1")
+      val server = new ServerSocket(0, 1, loopback)
+      server.setSoTimeout(250)
+      var resolutions = 0
+      try {
+        intercept[java.io.IOException] {
+          OpenGraph.fetch(
+            s"http://example.test:${server.getLocalPort}/",
+            _ => {
+              resolutions += 1
+              Array(loopback)
+            }
+          )
+        }
+        resolutions should be > 0
+        intercept[SocketTimeoutException](server.accept())
+      } finally server.close()
+    }
+  }
+}
