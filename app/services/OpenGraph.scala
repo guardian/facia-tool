@@ -34,6 +34,20 @@ object OpenGraph {
 
   class InvalidDestination(message: String) extends IOException(message)
 
+  private def couldBeIpAddress(host: String): Boolean =
+    host.startsWith("[") || host.matches("[0-9.]+")
+
+  private def validateIpAddress(host: String): Unit = {
+    PublicAddress.checked(host, InetAddress.getAllByName)
+    ()
+  }
+
+  private def isRedirect(status: Int): Boolean =
+    (status >= 301 && status <= 303) || status == 307 || status == 308
+
+  private def isSuccess(status: Int): Boolean =
+    status >= 200 && status < 300
+
   def validateUrl(value: String): URI = {
     val uri =
       try new URI(value.takeWhile(_ != '#'))
@@ -114,12 +128,12 @@ object OpenGraph {
       if (System.nanoTime() >= deadline)
         throw new IOException("Upstream request timed out")
       val host = current.getHost
-      if (host.startsWith("[") || host.matches("[0-9.]+"))
-        PublicAddress.checked(host, InetAddress.getAllByName)
+      if (couldBeIpAddress(host))
+        validateIpAddress(host)
       val response = client.execute(new HttpGet(current))
       try {
         val status = response.getStatusLine.getStatusCode
-        if (Set(301, 302, 303, 307, 308).contains(status)) {
+        if (isRedirect(status)) {
           val location = Option(response.getFirstHeader("Location"))
             .map(_.getValue)
             .getOrElse(throw new IOException("Redirect missing location"))
@@ -132,7 +146,7 @@ object OpenGraph {
                 throw new IOException("Invalid redirect")
             }
           redirects += 1
-        } else if (status >= 200 && status < 300) {
+        } else if (isSuccess(status)) {
           val entity = Option(response.getEntity)
             .getOrElse(throw new IOException("Empty upstream response"))
           val input = entity.getContent
