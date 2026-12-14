@@ -65,6 +65,7 @@ resolvers ++= Seq(
 
 libraryDependencies ++= Seq(
   ws,
+  "org.jsoup" % "jsoup" % "1.24.1",
   filters,
   evolutions,
   jdbc,

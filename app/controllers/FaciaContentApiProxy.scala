@@ -12,7 +12,8 @@ import logging.Logging
 import org.apache.pekko.util.ByteString
 import play.api.mvc.{ResponseHeader, Result}
 import play.api.http.HttpEntity
-import services.Capi
+import services.{Capi, OpenGraph, OpenGraphData}
+import play.api.libs.json.Json
 import switchboard.SwitchManager
 import util.ContentUpgrade.rewriteBody
 
@@ -22,6 +23,8 @@ class FaciaContentApiProxy(capi: Capi, val deps: BaseFaciaControllerComponents)(
     implicit ec: ExecutionContext
 ) extends BaseFaciaController(deps)
     with Logging {
+  protected def fetchOpenGraph(url: String): Future[OpenGraphData] =
+    OpenGraph.fetch(url, wsClient)(ec, deps.materializer)
   implicit val futures: DefaultFutures =
     new play.api.libs.concurrent.DefaultFutures(
       org.apache.pekko.actor.ActorSystem()
@@ -88,14 +91,29 @@ class FaciaContentApiProxy(capi: Capi, val deps: BaseFaciaControllerComponents)(
     }
   }
 
-  def http(url: String) = AccessAPIAuthAction.async { request =>
-    FaciaToolMetrics.ProxyCount.increment()
+  def http(url: String) = AccessAPIAuthAction { request =>
+    Gone("This endpoint has been removed")
+      .as("text/plain")
+      .withHeaders("X-Content-Type-Options" -> "nosniff")
+  }
 
-    wsClient.url(url).get().map { response =>
-      Cached(60) {
-        Ok(response.body).as("text/html")
-      }
-    }
+  def openGraph(url: String) = AccessAPIAuthAction.async { request =>
+    FaciaToolMetrics.ProxyCount.increment()
+    fetchOpenGraph(url)
+      .map { data =>
+        Ok(Json.toJson(data)).withHeaders("X-Content-Type-Options" -> "nosniff")
+      }(ec)
+      .recover {
+        case e: OpenGraph.InvalidDestination =>
+          logger.warn(s"Invalid Open Graph destination: ${e.getMessage}")
+          BadRequest("Invalid destination")
+        case e: java.io.IOException =>
+          logger.warn(s"Open Graph lookup failed: ${e.getMessage}")
+          BadGateway("Unable to fetch page")
+        case e: java.util.concurrent.TimeoutException =>
+          logger.warn(s"Open Graph lookup timed out: ${e.getMessage}")
+          BadGateway("Unable to fetch page")
+      }(ec)
   }
 
   def json(url: String) = AccessAPIAuthAction.async { request =>

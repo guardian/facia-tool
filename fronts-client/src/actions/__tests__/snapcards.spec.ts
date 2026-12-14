@@ -7,13 +7,12 @@ import { snapMetaWhitelist, marketingParamsWhiteList } from 'util/card';
 import { state as initialState } from 'fixtures/initialState';
 import { capiArticle } from '../../fixtures/shared';
 import { createSnap, createLatestSnap } from 'util/snap';
-import guardianTagPage from 'fixtures/guardianTagPage';
-import bbcSectionPage from 'fixtures/bbcSectionPage';
 import { RefDrop } from 'util/collectionUtils';
 import configureStore from 'util/configureStore';
 import { selectOptionsModalOptions } from 'selectors/modalSelectors';
 import { selectCard } from 'selectors/shared';
 import capiInteractiveAtomResponse from 'fixtures/capiInteractiveAtomResponse';
+import bbcOpenGraph from 'fixtures/bbcOpenGraph.json';
 import { startOptionsModal } from 'actions/OptionsModal';
 import noop from 'lodash/noop';
 import { hasWhitelistedParams } from 'util/url';
@@ -22,6 +21,13 @@ jest.mock('uuid/v4', () => () => 'card1');
 const middlewares = [thunk];
 const mockStore = configureMockStore(middlewares);
 const idDrop = (id: string): RefDrop => ({ type: 'REF', data: id });
+const graphUrl = (url: string) =>
+	'/api/open-graph?url=' + encodeURIComponent(url);
+const guardianGraph = {
+	title: 'European Union | World news | The Guardian',
+	description: null,
+	siteName: null,
+};
 
 describe('Snap cards actions', () => {
 	const { confirm } = window;
@@ -45,7 +51,7 @@ describe('Snap cards actions', () => {
 					results: [],
 				},
 			});
-			fetchMock.mock('/http/proxy/https://bbc.co.uk/some/page', bbcSectionPage);
+			fetchMock.mock(graphUrl('https://bbc.co.uk/some/page'), bbcOpenGraph);
 			const store = mockStore(initialState);
 			await store.dispatch(
 				createArticleEntitiesFromDrop(
@@ -66,8 +72,8 @@ describe('Snap cards actions', () => {
 				},
 			});
 			fetchMock.mock(
-				'/http/proxy/https://bbc.co.uk/some/page?great=true',
-				bbcSectionPage,
+				graphUrl('https://bbc.co.uk/some/page?great=true'),
+				bbcOpenGraph,
 			);
 			const store = mockStore(initialState);
 			await store.dispatch(
@@ -90,8 +96,8 @@ describe('Snap cards actions', () => {
 				},
 			});
 			fetchMock.once(
-				'/http/proxy/https://www.theguardian.com/example/tag/page?view=mobile',
-				guardianTagPage,
+				graphUrl('https://www.theguardian.com/example/tag/page'),
+				guardianGraph,
 			);
 			const store = configureStore(initialState);
 			const promise = store.dispatch(
@@ -126,8 +132,8 @@ describe('Snap cards actions', () => {
 				},
 			});
 			fetchMock.mock(
-				'/http/proxy/https://www.theguardian.com/example/tag/page?view=mobile',
-				guardianTagPage,
+				graphUrl('https://www.theguardian.com/example/tag/page'),
+				guardianGraph,
 			);
 			const store = configureStore(initialState);
 			const promise = store.dispatch(
@@ -155,8 +161,8 @@ describe('Snap cards actions', () => {
 				},
 			});
 			fetchMock.mock(
-				'/http/proxy/https://www.theguardian.com/example/non/tag/page?view=mobile',
-				guardianTagPage,
+				graphUrl('https://www.theguardian.com/example/non/tag/page'),
+				guardianGraph,
 			);
 			const store = mockStore(initialState);
 			await store.dispatch(
@@ -178,8 +184,8 @@ describe('Snap cards actions', () => {
 				response: { status: 'ok', total: 0, results: [] },
 			});
 			fetchMock.mock(
-				'/http/proxy/https://www.theguardian.com/puzzles-and-games?view=mobile',
-				guardianTagPage,
+				graphUrl('https://www.theguardian.com/puzzles-and-games'),
+				guardianGraph,
 			);
 			const store = mockStore(initialState);
 			await store.dispatch(
