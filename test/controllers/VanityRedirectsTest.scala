@@ -16,8 +16,12 @@ class VanityRedirectsTest extends FreeSpec with Matchers {
       Seq("/evil.com", "//evil.com").foreach { path =>
         val redirectTarget = VanityRedirects.untrailTarget(path)
 
-        currentHost.resolve(redirectTarget) should be(new URI("https://facia.example/evil.com"))
-        currentHost.resolve(redirectTarget) should not be (new URI("https://evil.com/"))
+        currentHost.resolve(redirectTarget) should be(
+          new URI("https://facia.example/evil.com")
+        )
+        currentHost.resolve(redirectTarget) should not be (new URI(
+          "https://evil.com/"
+        ))
       }
     }
   }
