@@ -706,6 +706,18 @@ export const createArticleEntitiesFromDrop = (
 		const { card, supportingCards, externalArticle } =
 			await getCardEntitiesFromDrop(drop, isEdition, dispatch, getState(), to);
 
+		if (externalArticle?.isVariantOf) {
+			dispatch(
+				startOptionsModal(
+					'Variant article',
+					'This article is the variant of an article A/B test, so it cannot be added to a front. Add the control article instead.',
+					[],
+					noop,
+				),
+			);
+			return undefined;
+		}
+
 		if (externalArticle) {
 			dispatch(externalArticleActions.fetchSuccess(externalArticle));
 		}
