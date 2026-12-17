@@ -112,7 +112,6 @@ describe('Collection persistence', () => {
 		beforeEach(fetchMock.restore);
 		it('makes one persistence request for moves in same collection', () => {
 			const { dispatch }: { dispatch: Dispatch } = init();
-			fetchMock.mock(/stories-visible/, {});
 			fetchMock.mock(
 				/v2Edits/,
 				{},
@@ -142,7 +141,6 @@ describe('Collection persistence', () => {
 
 		it('moves between two collections DOWNWARDS make two persistence requests', () => {
 			const { dispatch }: { dispatch: Dispatch } = init();
-			fetchMock.mock(/stories-visible/, {});
 			fetchMock.mock(
 				/v2Edits/,
 				{},
@@ -181,7 +179,6 @@ describe('Collection persistence', () => {
 		// @TODO - fix this issue in another PR
 		it('moves between collections UPWARDS make two persistence requests', () => {
 			const { dispatch }: { dispatch: Dispatch } = init();
-			fetchMock.mock(/stories-visible/, {});
 			fetchMock.mock(
 				/v2Edits/,
 				{},

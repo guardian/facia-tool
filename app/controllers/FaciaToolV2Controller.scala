@@ -97,9 +97,13 @@ class FaciaToolV2Controller(
             )
           )
 
-          Future.successful(
-            Ok(Json.toJson(update.collection)).as("application/json")
-          )
+          collectionService
+            .fetchStoriesVisibleForCollection(update.id, update.collection)
+            .map { collectionWithVisibleStories =>
+              Ok(Json.toJson(collectionWithVisibleStories)).as(
+                "application/json"
+              )
+            }
         }
 
       }
