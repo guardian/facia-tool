@@ -167,6 +167,12 @@ interface Tag {
 
 type CapiBool = 'true' | 'false' | boolean;
 
+interface CapiAbTest {
+	testUuid: string;
+	started?: string;
+	ended?: string;
+}
+
 interface CapiArticleFields {
 	newspaperPageNumber?: number;
 	headline?: string;
@@ -204,6 +210,9 @@ interface CapiArticle {
 	blocks: Blocks;
 	atoms?: Atoms;
 	isHosted?: boolean;
+	// Set on the control article of a Composer article A/B test
+	abTests?: CapiAbTest[];
+	isVariantOf?: string;
 	frontsMeta: {
 		defaults: {
 			imageCutoutReplace: boolean;

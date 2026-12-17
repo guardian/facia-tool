@@ -9,6 +9,7 @@ import {
 	hasActiveAbTestOnCard,
 	findActiveOrDraftTest,
 	getCurrentAbTestHeadlineError,
+	hasActiveArticleAbTest,
 } from './abTests';
 
 describe('abTests utils', () => {
@@ -156,5 +157,29 @@ describe('abTests utils', () => {
 			]);
 			expect(getCurrentAbTestHeadlineError(card)).toBeNull();
 		});
+	});
+});
+
+describe('hasActiveArticleAbTest', () => {
+	const dateTime = '2026-12-17T10:57:47Z';
+
+	it('is true for a started test that has not ended', () => {
+		expect(
+			hasActiveArticleAbTest({
+				abTests: [{ testUuid: 'a', started: dateTime }],
+			}),
+		).toBe(true);
+	});
+
+	it('is false for pending, ended or missing tests', () => {
+		expect(hasActiveArticleAbTest({ abTests: [{ testUuid: 'a' }] })).toBe(
+			false,
+		);
+		expect(
+			hasActiveArticleAbTest({
+				abTests: [{ testUuid: 'a', started: dateTime, ended: dateTime }],
+			}),
+		).toBe(false);
+		expect(hasActiveArticleAbTest(undefined)).toBe(false);
 	});
 });

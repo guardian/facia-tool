@@ -31,6 +31,7 @@ import {
 	AbTestHeadlineErrorType,
 	getCurrentAbTestHeadlineError,
 	hasActiveAbTestOnCard,
+	hasActiveArticleAbTest,
 } from '../../../util/abTests';
 
 const ArticleBodyContainer = styled(CardBody)<{
@@ -80,6 +81,7 @@ interface ArticleComponentProps {
 	groupIndex?: number;
 	otherCollectionsOnSameFrontThisCardIsOn?: OtherCollectionsOnSameFrontThisCardIsOn;
 	hasLiveAbTest?: boolean;
+	hasActiveArticleAbTest?: boolean;
 	headlineTestError?: AbTestHeadlineErrorType | null;
 }
 
@@ -135,6 +137,7 @@ class ArticleCard extends React.Component<ComponentProps, ComponentState> {
 			groupIndex,
 			otherCollectionsOnSameFrontThisCardIsOn,
 			hasLiveAbTest,
+			hasActiveArticleAbTest,
 			headlineTestError,
 			hasCapiHeadlineChanged,
 			isHeadlineUpdateIndicatorEnabled,
@@ -212,6 +215,7 @@ class ArticleCard extends React.Component<ComponentProps, ComponentState> {
 									intendedAudienceFromTags(article.tags)
 								}
 								hasLiveAbTest={hasLiveAbTest}
+								hasActiveArticleAbTest={hasActiveArticleAbTest}
 								headlineTestError={headlineTestError}
 								hasCapiHeadlineChanged={hasCapiHeadlineChanged}
 								isHeadlineUpdateIndicatorEnabled={
@@ -239,6 +243,7 @@ const createMapStateToProps = () => {
 		isLoading: boolean;
 		featureFlagPageViewData: boolean;
 		hasLiveAbTest?: boolean;
+		hasActiveArticleAbTest: boolean;
 		headlineTestError: AbTestHeadlineErrorType | null;
 		hasCapiHeadlineChanged: boolean;
 		isHeadlineUpdateIndicatorEnabled: boolean;
@@ -261,6 +266,7 @@ const createMapStateToProps = () => {
 				'page-view-data-visualisation',
 			),
 			hasLiveAbTest: hasLiveAbTest,
+			hasActiveArticleAbTest: hasActiveArticleAbTest(article),
 			headlineTestError: headlineTestError,
 			hasCapiHeadlineChanged: article?.hasCapiHeadlineChanged ?? false,
 			isHeadlineUpdateIndicatorEnabled: selectFeatureValue(

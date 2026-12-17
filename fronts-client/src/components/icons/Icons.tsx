@@ -587,6 +587,20 @@ const ConicalFlaskWithSymbol = ({
 	</span>
 );
 
+const ConicalFlaskDocumentIcon = ({
+	fill = theme.colors.blackDark,
+	size = 's',
+}: IconProps) => (
+	<ConicalFlaskWithSymbol fill={fill} size={size}>
+		<path
+			d="M10.5 8.5H14.5L16.5 10.5V16.5C16.5 16.7761 16.2761 17 16 17H10.5C10.2239 17 10 16.7761 10 16.5V9C10 8.72386 10.2239 8.5 10.5 8.5Z"
+			fill="white"
+			stroke={fill}
+		/>
+		<path d="M11.5 12H15M11.5 14H15" stroke={fill} strokeWidth="0.8" />
+	</ConicalFlaskWithSymbol>
+);
+
 // A white capsule with two lines inside, standing for a headline
 const ConicalFlaskHeadlineIcon = ({
 	fill = theme.colors.blackDark,
@@ -639,5 +653,6 @@ export {
 	CinemagraphIcon,
 	ConicalFlaskIcon,
 	ConicalFlaskCircleIcon,
+	ConicalFlaskDocumentIcon,
 	ConicalFlaskHeadlineIcon,
 };

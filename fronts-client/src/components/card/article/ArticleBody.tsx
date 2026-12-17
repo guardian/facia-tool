@@ -33,6 +33,7 @@ import ArticleGraph from './ArticleGraph';
 import {
 	CinemagraphIcon,
 	ConicalFlaskHeadlineIcon,
+	ConicalFlaskDocumentIcon,
 	LoopIcon,
 	VideoIcon,
 	YoutubeIcon,
@@ -255,6 +256,7 @@ interface ArticleBodyProps {
 	};
 	abTestEnabled?: boolean;
 	hasLiveAbTest?: boolean;
+	hasActiveArticleAbTest?: boolean;
 	headlineTestError?: AbTestHeadlineErrorType | null;
 	hasCapiHeadlineChanged: boolean;
 	isHeadlineUpdateIndicatorEnabled: boolean;
@@ -356,6 +358,7 @@ const articleBodyDefault = React.memo(
 		intendedAudience,
 		abTestEnabled,
 		hasLiveAbTest,
+		hasActiveArticleAbTest,
 		headlineTestError,
 		hasCapiHeadlineChanged,
 		isHeadlineUpdateIndicatorEnabled,
@@ -645,6 +648,20 @@ const articleBodyDefault = React.memo(
 							cssOverrides={getBadgeStyles(theme.headlineUpdateBadge)}
 						>
 							Headline updated
+						</Badge>
+					)}
+					{hasActiveArticleAbTest && (
+						<Badge
+							size="sm"
+							weight="strong"
+							cssOverrides={getBadgeStyles(theme.articleAbTestBadge)}
+							data-testid="article-ab-test-status"
+						>
+							<ConicalFlaskDocumentIcon
+								size={'s'}
+								fill={theme.articleAbTestBadge.icon}
+							/>
+							Article test in progress
 						</Badge>
 					)}
 					{shouldShowAbTestStatus && (

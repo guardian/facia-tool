@@ -15,12 +15,19 @@ import {
 	createSelectCollection,
 	createSelectCardsInCollection,
 	createSelectAllLiveAndDraftCardsInCollection,
+	selectExternalArticleFromCard,
 } from 'selectors/shared';
 import EditModeVisibility from 'components/util/EditModeVisibility';
 import { createSelectCollectionIdsWithOpenForms } from 'bundles/frontsUI';
 import { css } from 'styled-components';
-import { ConicalFlaskHeadlineIcon } from 'components/icons/Icons';
-import { hasActiveAbTestOnCard } from '../../util/abTests';
+import {
+	ConicalFlaskDocumentIcon,
+	ConicalFlaskHeadlineIcon,
+} from 'components/icons/Icons';
+import {
+	hasActiveAbTestOnCard,
+	hasActiveArticleAbTest,
+} from '../../util/abTests';
 
 interface FrontCollectionOverviewContainerProps {
 	frontId: string;
@@ -36,6 +43,7 @@ type FrontCollectionOverviewProps = FrontCollectionOverviewContainerProps & {
 	hasUnpublishedChanges: boolean;
 	hasOpenForms: boolean;
 	liveAndDraftCards: Card[];
+	hasArticleAbTest: boolean;
 };
 
 const Container = styled.div<{
@@ -141,6 +149,7 @@ const CollectionOverview = ({
 	isSelected,
 	hasOpenForms,
 	liveAndDraftCards,
+	hasArticleAbTest,
 }: FrontCollectionOverviewProps) => {
 	return collection ? (
 		<Container
@@ -208,6 +217,20 @@ const CollectionOverview = ({
 						</TestIndicator>
 					</EditModeVisibility>
 				)}
+				{hasArticleAbTest && (
+					<EditModeVisibility visibleMode="fronts">
+						<TestIndicator
+							priority="primary"
+							size="s"
+							title="Article test in progress"
+						>
+							<ConicalFlaskDocumentIcon
+								size={'s'}
+								fill={theme.articleAbTestBadge.icon}
+							/>
+						</TestIndicator>
+					</EditModeVisibility>
+				)}
 			</TextContainerRight>
 		</Container>
 	) : null;
@@ -227,24 +250,30 @@ const mapStateToProps = () => {
 			collectionId,
 			browsingStage: collectionSet,
 		}: FrontCollectionOverviewContainerProps,
-	) => ({
-		collection: selectCollection(state, {
-			collectionId,
-		}),
-		cardCount: selectCardsInCollection(state, {
-			collectionSet,
-			collectionId,
-			includeSupportingArticles: false,
-		}).length,
-		hasUnpublishedChanges: selectHasUnpublishedChanges(state, {
-			collectionId,
-		}),
-		hasOpenForms:
-			selectCollectionIdsWithOpenForms(state, { frontId }).indexOf(
+	) => {
+		const liveAndDraftCards = selectLiveAndDraftCards(state, collectionId);
+		return {
+			collection: selectCollection(state, {
 				collectionId,
-			) !== -1,
-		liveAndDraftCards: selectLiveAndDraftCards(state, collectionId),
-	});
+			}),
+			cardCount: selectCardsInCollection(state, {
+				collectionSet,
+				collectionId,
+				includeSupportingArticles: false,
+			}).length,
+			hasUnpublishedChanges: selectHasUnpublishedChanges(state, {
+				collectionId,
+			}),
+			hasOpenForms:
+				selectCollectionIdsWithOpenForms(state, { frontId }).indexOf(
+					collectionId,
+				) !== -1,
+			liveAndDraftCards: liveAndDraftCards,
+			hasArticleAbTest: liveAndDraftCards.some((card) =>
+				hasActiveArticleAbTest(selectExternalArticleFromCard(state, card.uuid)),
+			),
+		};
+	};
 };
 
 const mapDispatchToProps = (
