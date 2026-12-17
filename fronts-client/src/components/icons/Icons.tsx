@@ -557,6 +557,60 @@ const ConicalFlaskCircleIcon = ({
 	</svg>
 );
 
+// The circular conical flask with a small symbol overlaid at its bottom-right,
+// to tell article tests apart from headline tests
+const ConicalFlaskWithSymbol = ({
+	fill,
+	size,
+	children,
+}: IconProps & { children: React.ReactNode }) => (
+	<span
+		style={{
+			position: 'relative',
+			display: 'flex',
+			width: 'fit-content',
+			marginRight: 1,
+		}}
+	>
+		<ConicalFlaskCircleIcon fill={fill} size={size} />
+		<svg
+			width="7px"
+			height="9px"
+			viewBox="9.5 8 7.5 9.5"
+			fill="none"
+			xmlns="http://www.w3.org/2000/svg"
+			overflow="visible"
+			style={{ position: 'absolute', right: -2, bottom: -1 }}
+		>
+			{children}
+		</svg>
+	</span>
+);
+
+// A white capsule with two lines inside, standing for a headline
+const ConicalFlaskHeadlineIcon = ({
+	fill = theme.colors.blackDark,
+	size = 's',
+	symbolColor = fill,
+}: IconProps & { symbolColor?: string }) => (
+	<ConicalFlaskWithSymbol fill={fill} size={size}>
+		<rect
+			x="8.75"
+			y="11.75"
+			width="9"
+			height="5.75"
+			rx="2.5"
+			fill="white"
+			stroke={symbolColor}
+		/>
+		<path
+			d="M10.5 13.9H16M10.5 15.5H14"
+			stroke={symbolColor}
+			strokeWidth="0.8"
+		/>
+	</ConicalFlaskWithSymbol>
+);
+
 export {
 	DownCaretIcon,
 	RubbishBinIcon,
@@ -585,4 +639,5 @@ export {
 	CinemagraphIcon,
 	ConicalFlaskIcon,
 	ConicalFlaskCircleIcon,
+	ConicalFlaskHeadlineIcon,
 };

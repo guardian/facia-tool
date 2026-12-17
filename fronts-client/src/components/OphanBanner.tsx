@@ -1,7 +1,7 @@
 import React from 'react';
 
 import styled from 'styled-components';
-import { ConicalFlaskIcon } from './icons/Icons';
+import { ConicalFlaskHeadlineIcon } from './icons/Icons';
 import { theme } from 'constants/theme';
 import url from '../constants/url';
 
@@ -44,15 +44,19 @@ const OphanBanner = ({ ...props }: OphanBannerProps) => {
 	return (
 		<OphanBannerContainer role="status">
 			<FixedSizeIcon>
-				<ConicalFlaskIcon size="xs" fill={theme.abTest.active.icon} />
+				<ConicalFlaskHeadlineIcon
+					size="s"
+					fill={theme.abTest.active.icon}
+					symbolColor={theme.abTest.active.background}
+				/>
 			</FixedSizeIcon>
 			<OphanBannerText>
 				<OphanBannerTitle>
 					{props.isClipboard
-						? 'Test staged: '
+						? 'Headline test staged: '
 						: props.isTestLive
 							? 'Headline test in progress: '
-							: 'Test ready to launch: '}
+							: 'Headline test ready to launch: '}
 				</OphanBannerTitle>
 				view results {!props.isTestLive && 'from other cards with this test'} in{' '}
 				<OphanBannerLink

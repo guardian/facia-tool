@@ -32,7 +32,7 @@ import { media } from 'util/mediaQueries';
 import ArticleGraph from './ArticleGraph';
 import {
 	CinemagraphIcon,
-	ConicalFlaskCircleIcon,
+	ConicalFlaskHeadlineIcon,
 	LoopIcon,
 	VideoIcon,
 	YoutubeIcon,
@@ -63,11 +63,11 @@ import { Badge } from '@guardian/stand/Badge';
 import { AbTestHeadlineErrorType } from '../../../util/abTests';
 
 type ABStatusMessage =
-	| 'Test in progress'
-	| 'Test ends on launch'
-	| 'Test setup incomplete'
-	| 'Ready to launch'
-	| 'Test staged';
+	| 'Headline test in progress'
+	| 'Headline test ends on launch'
+	| 'Headline test setup incomplete'
+	| 'Headline test ready to launch'
+	| 'Headline test staged';
 
 type ABTestTheme = 'active' | 'draft' | 'error';
 
@@ -268,31 +268,31 @@ const determineABTestStatus = (
 ): ABTestStatus | undefined => {
 	if (frontId === clipboardId && abTestEnabled) {
 		return {
-			message: 'Test staged',
+			message: 'Headline test staged',
 			palette: getABTestThemeColors('draft'),
 		};
 	}
 	if (hasLiveAbTest && abTestEnabled) {
 		return {
-			message: 'Test in progress',
+			message: 'Headline test in progress',
 			palette: getABTestThemeColors('active'),
 		};
 	}
 	if (hasLiveAbTest && !abTestEnabled) {
 		return {
-			message: 'Test ends on launch',
+			message: 'Headline test ends on launch',
 			palette: getABTestThemeColors('draft'),
 		};
 	}
 	if (!hasLiveAbTest && abTestEnabled && headlineTestError) {
 		return {
-			message: 'Test setup incomplete',
+			message: 'Headline test setup incomplete',
 			palette: getABTestThemeColors('error'),
 		};
 	}
 	if (!hasLiveAbTest && abTestEnabled && !headlineTestError) {
 		return {
-			message: 'Ready to launch',
+			message: 'Headline test ready to launch',
 			palette: getABTestThemeColors('draft'),
 		};
 	}
@@ -654,7 +654,7 @@ const articleBodyDefault = React.memo(
 							cssOverrides={getBadgeStyles(abTestStatus.palette)}
 							data-testid="ab-test-status"
 						>
-							<ConicalFlaskCircleIcon
+							<ConicalFlaskHeadlineIcon
 								size={'s'}
 								fill={abTestStatus.palette.icon}
 							/>

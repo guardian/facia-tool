@@ -19,7 +19,7 @@ import {
 import EditModeVisibility from 'components/util/EditModeVisibility';
 import { createSelectCollectionIdsWithOpenForms } from 'bundles/frontsUI';
 import { css } from 'styled-components';
-import { ConicalFlaskIcon } from 'components/icons/Icons';
+import { ConicalFlaskHeadlineIcon } from 'components/icons/Icons';
 import { hasActiveAbTestOnCard } from '../../util/abTests';
 
 interface FrontCollectionOverviewContainerProps {
@@ -120,13 +120,16 @@ const StatusWarning = styled(ButtonDefault)`
 `;
 
 const TestIndicator = styled(ButtonDefault)`
+	display: flex;
+	align-items: center;
+	justify-content: center;
 	height: 18px;
 	width: 18px;
 	&&:hover,
 	&&:active {
-		background: ${theme.abTest.active.background};
+		background: transparent;
 	}
-	background: ${theme.abTest.active.background};
+	background: transparent;
 `;
 
 const CollectionOverview = ({
@@ -198,7 +201,10 @@ const CollectionOverview = ({
 				{liveAndDraftCards.some((card) => hasActiveAbTestOnCard(card)) && (
 					<EditModeVisibility visibleMode="fronts">
 						<TestIndicator priority="primary" size="s" title="Active tests">
-							<ConicalFlaskIcon size={'xxs'} fill={'white'} />
+							<ConicalFlaskHeadlineIcon
+								size={'s'}
+								fill={theme.abTest.active.background}
+							/>
 						</TestIndicator>
 					</EditModeVisibility>
 				)}
