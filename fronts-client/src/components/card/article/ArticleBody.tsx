@@ -164,6 +164,7 @@ const BadgeWrapper = styled.div`
 	display: flex;
 	flex-wrap: wrap;
 	justify-content: flex-end;
+	align-items: flex-end;
 	gap: 4px;
 	padding-top: 4px;
 	background-color: ${theme.colors.white};
@@ -178,6 +179,7 @@ const getBadgeStyles = (palette: Palette) => css`
 	white-space: nowrap;
 	background: ${palette.background};
 	color: ${palette.text};
+	height: min-content;
 `;
 
 const ArticlePageViewData = styled(PageViewDataWrapper)`
