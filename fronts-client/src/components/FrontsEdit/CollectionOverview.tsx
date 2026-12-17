@@ -86,9 +86,9 @@ const TextContainerLeft = styled.div`
 
 const TextContainerRight = styled.div`
 	display: flex;
-	flex-wrap: wrap;
+	flex-direction: column;
 	font-size: 14px;
-	justify-content: center;
+	align-items: center;
 	gap: 2px;
 `;
 

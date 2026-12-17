@@ -155,28 +155,44 @@ const ClipboardFirstPublished = styled.div`
 const getABTestThemeColors = (abTestTheme: ABTestTheme): Palette =>
 	theme.abTestBadge[abTestTheme];
 
+// Badges fill a row to the right of the meta column, below the content and
+// thumbnail, so they only add height to cards that have them
 const BadgeWrapper = styled.div`
-	position: absolute;
-	bottom: 1px;
-	right: 1px;
-	gap: 4px;
+	grid-column: 2 / -1;
+	grid-row: 2;
 	display: flex;
-	flex-direction: column;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: 4px;
+	padding-top: 4px;
+	background-color: ${theme.colors.white};
+
+	&:empty {
+		display: none;
+	}
 `;
 const getBadgeStyles = (palette: Palette) => css`
 	flex-shrink: 0;
+	gap: 4px;
 	white-space: nowrap;
 	background: ${palette.background};
 	color: ${palette.text};
 `;
 
-// Reserve space below the thumbnail so the absolutely-positioned AB test
-// status badge (pinned to the card's bottom-right) doesn't overlap it
-const ThumbnailArea = styled(ImageAndGraphWrapper)<{
-	$reserveBadgeSpace: boolean;
-}>`
-	padding-bottom: ${({ $reserveBadgeSpace }) =>
-		$reserveBadgeSpace ? '28px' : '0'};
+const ArticlePageViewData = styled(PageViewDataWrapper)`
+	&:empty {
+		display: none;
+	}
+`;
+
+const GridCardContent = styled(CardContent)`
+	grid-column: 2;
+	grid-row: 1;
+`;
+
+const ThumbnailArea = styled(ImageAndGraphWrapper)`
+	grid-column: 3;
+	grid-row: 1;
 `;
 
 interface ArticleBodyProps {
@@ -500,7 +516,7 @@ const articleBodyDefault = React.memo(
 							)}
 					</CardMetaContainer>
 				)}
-				<CardContent displaySize={size} textSize={textSize}>
+				<GridCardContent displaySize={size} textSize={textSize}>
 					<CardSettingsDisplay
 						collectionType={collectionType}
 						isBreaking={isBreaking}
@@ -537,21 +553,16 @@ const articleBodyDefault = React.memo(
 						)}
 						{displayByline && <ArticleBodyByline>{byline}</ArticleBodyByline>}
 					</CardHeadingContainer>
-				</CardContent>
-				<ThumbnailArea
-					size={size}
-					$reserveBadgeSpace={
-						shouldShowAbTestStatus || shouldShowHeadlineUpdateIndicator
-					}
-				>
+				</GridCardContent>
+				<ThumbnailArea size={size}>
 					{featureFlagPageViewData && canShowPageViewData && collectionId && (
-						<PageViewDataWrapper data-testid="page-view-graph">
+						<ArticlePageViewData data-testid="page-view-graph">
 							<ArticleGraph
 								articleId={uuid}
 								collectionId={collectionId}
 								frontId={frontId}
 							/>
-						</PageViewDataWrapper>
+						</ArticlePageViewData>
 					)}
 
 					{size !== 'small' &&

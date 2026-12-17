@@ -38,7 +38,13 @@ const ArticleBodyContainer = styled(CardBody)<{
 	isLive: boolean;
 }>`
 	position: relative;
-	justify-content: space-between;
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+
+	> [data-testid='meta-container'] {
+		grid-column: 1;
+		grid-row: 1 / span 2;
+	}
 	border-top-color: ${({ size, pillarId, isLive }) =>
 		size === 'default' && pillarId && isLive
 			? getPillarColor(pillarId, isLive)

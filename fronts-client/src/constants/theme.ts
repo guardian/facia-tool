@@ -209,8 +209,8 @@ const card = {
 };
 
 const thumbnailImage = {
-	width: '83px',
-	height: '66.39px',
+	width: '80px',
+	height: '64px',
 };
 
 const thumbnailImageSquare = {
