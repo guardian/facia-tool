@@ -88,13 +88,17 @@ class LoggingFilterTest extends FreeSpec with Matchers with BeforeAndAfterAll {
         "x-amzn-waf-linux-rule-set" -> "true",
         "x-amzn-waf-unix-rule-set" -> "true",
         "x-amzn-waf-unknown-rule" -> "true",
-        "something-else" -> "true",
+        "something-else" -> "true"
       )
       val (_, events) = run(request, _ => Future.successful(Results.Ok))
       val encoder = new LogstashEncoder
       encoder.start()
       val encoded =
-        try new String(encoder.encode(events.head), java.nio.charset.StandardCharsets.UTF_8)
+        try
+          new String(
+            encoder.encode(events.head),
+            java.nio.charset.StandardCharsets.UTF_8
+          )
         finally encoder.stop()
 
       (Json.parse(encoded) \ "wafRules").as[Seq[String]] shouldBe Seq(
