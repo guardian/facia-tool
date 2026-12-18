@@ -107,7 +107,7 @@ object PermissionsChecker {
       priorities: Set[PermissionsPriority]
   ): Authorization = {
 
-    val trainingPermissionIsValid = priorities.contains(TrainingPermission)
+    val trainingPermissionIsValid = priorities == Set(TrainingPermission)
     val editorialPermissionIsValid = priorities.contains(
       EditorialPermission
     ) || priorities.contains(EmailPermission)
