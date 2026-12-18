@@ -32,7 +32,8 @@ import { media } from 'util/mediaQueries';
 import ArticleGraph from './ArticleGraph';
 import {
 	CinemagraphIcon,
-	ConicalFlaskCircleIcon,
+	ConicalFlaskHeadlineIcon,
+	ConicalFlaskDocumentIcon,
 	LoopIcon,
 	VideoIcon,
 	YoutubeIcon,
@@ -63,11 +64,11 @@ import { Badge } from '@guardian/stand/Badge';
 import { AbTestHeadlineErrorType } from '../../../util/abTests';
 
 type ABStatusMessage =
-	| 'Test in progress'
-	| 'Test ends on launch'
-	| 'Test setup incomplete'
-	| 'Ready to launch'
-	| 'Test staged';
+	| 'Headline test in progress'
+	| 'Headline test ends on launch'
+	| 'Headline test setup incomplete'
+	| 'Headline test ready to launch'
+	| 'Headline test staged';
 
 type ABTestTheme = 'active' | 'draft' | 'error';
 
@@ -155,28 +156,46 @@ const ClipboardFirstPublished = styled.div`
 const getABTestThemeColors = (abTestTheme: ABTestTheme): Palette =>
 	theme.abTestBadge[abTestTheme];
 
+// Badges fill a row to the right of the meta column, below the content and
+// thumbnail, so they only add height to cards that have them
 const BadgeWrapper = styled.div`
-	position: absolute;
-	bottom: 1px;
-	right: 1px;
-	gap: 4px;
+	grid-column: 2 / -1;
+	grid-row: 2;
 	display: flex;
-	flex-direction: column;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	align-items: flex-end;
+	gap: 4px;
+	padding-top: 4px;
+	background-color: ${theme.colors.white};
+
+	&:empty {
+		display: none;
+	}
 `;
 const getBadgeStyles = (palette: Palette) => css`
 	flex-shrink: 0;
+	gap: 4px;
 	white-space: nowrap;
 	background: ${palette.background};
 	color: ${palette.text};
+	height: min-content;
 `;
 
-// Reserve space below the thumbnail so the absolutely-positioned AB test
-// status badge (pinned to the card's bottom-right) doesn't overlap it
-const ThumbnailArea = styled(ImageAndGraphWrapper)<{
-	$reserveBadgeSpace: boolean;
-}>`
-	padding-bottom: ${({ $reserveBadgeSpace }) =>
-		$reserveBadgeSpace ? '28px' : '0'};
+const ArticlePageViewData = styled(PageViewDataWrapper)`
+	&:empty {
+		display: none;
+	}
+`;
+
+const GridCardContent = styled(CardContent)`
+	grid-column: 2;
+	grid-row: 1;
+`;
+
+const ThumbnailArea = styled(ImageAndGraphWrapper)`
+	grid-column: 3;
+	grid-row: 1;
 `;
 
 interface ArticleBodyProps {
@@ -239,6 +258,7 @@ interface ArticleBodyProps {
 	};
 	abTestEnabled?: boolean;
 	hasLiveAbTest?: boolean;
+	hasActiveArticleAbTest?: boolean;
 	headlineTestError?: AbTestHeadlineErrorType | null;
 	hasCapiHeadlineChanged: boolean;
 	isHeadlineUpdateIndicatorEnabled: boolean;
@@ -252,31 +272,31 @@ const determineABTestStatus = (
 ): ABTestStatus | undefined => {
 	if (frontId === clipboardId && abTestEnabled) {
 		return {
-			message: 'Test staged',
+			message: 'Headline test staged',
 			palette: getABTestThemeColors('draft'),
 		};
 	}
 	if (hasLiveAbTest && abTestEnabled) {
 		return {
-			message: 'Test in progress',
+			message: 'Headline test in progress',
 			palette: getABTestThemeColors('active'),
 		};
 	}
 	if (hasLiveAbTest && !abTestEnabled) {
 		return {
-			message: 'Test ends on launch',
+			message: 'Headline test ends on launch',
 			palette: getABTestThemeColors('draft'),
 		};
 	}
 	if (!hasLiveAbTest && abTestEnabled && headlineTestError) {
 		return {
-			message: 'Test setup incomplete',
+			message: 'Headline test setup incomplete',
 			palette: getABTestThemeColors('error'),
 		};
 	}
 	if (!hasLiveAbTest && abTestEnabled && !headlineTestError) {
 		return {
-			message: 'Ready to launch',
+			message: 'Headline test ready to launch',
 			palette: getABTestThemeColors('draft'),
 		};
 	}
@@ -340,6 +360,7 @@ const articleBodyDefault = React.memo(
 		intendedAudience,
 		abTestEnabled,
 		hasLiveAbTest,
+		hasActiveArticleAbTest,
 		headlineTestError,
 		hasCapiHeadlineChanged,
 		isHeadlineUpdateIndicatorEnabled,
@@ -500,7 +521,7 @@ const articleBodyDefault = React.memo(
 							)}
 					</CardMetaContainer>
 				)}
-				<CardContent displaySize={size} textSize={textSize}>
+				<GridCardContent displaySize={size} textSize={textSize}>
 					<CardSettingsDisplay
 						collectionType={collectionType}
 						isBreaking={isBreaking}
@@ -537,21 +558,16 @@ const articleBodyDefault = React.memo(
 						)}
 						{displayByline && <ArticleBodyByline>{byline}</ArticleBodyByline>}
 					</CardHeadingContainer>
-				</CardContent>
-				<ThumbnailArea
-					size={size}
-					$reserveBadgeSpace={
-						shouldShowAbTestStatus || shouldShowHeadlineUpdateIndicator
-					}
-				>
+				</GridCardContent>
+				<ThumbnailArea size={size}>
 					{featureFlagPageViewData && canShowPageViewData && collectionId && (
-						<PageViewDataWrapper data-testid="page-view-graph">
+						<ArticlePageViewData data-testid="page-view-graph">
 							<ArticleGraph
 								articleId={uuid}
 								collectionId={collectionId}
 								frontId={frontId}
 							/>
-						</PageViewDataWrapper>
+						</ArticlePageViewData>
 					)}
 
 					{size !== 'small' &&
@@ -636,6 +652,20 @@ const articleBodyDefault = React.memo(
 							Headline updated
 						</Badge>
 					)}
+					{hasActiveArticleAbTest && (
+						<Badge
+							size="sm"
+							weight="strong"
+							cssOverrides={getBadgeStyles(theme.articleAbTestBadge)}
+							data-testid="article-ab-test-status"
+						>
+							<ConicalFlaskDocumentIcon
+								size={'s'}
+								fill={theme.articleAbTestBadge.icon}
+							/>
+							Article test in progress
+						</Badge>
+					)}
 					{shouldShowAbTestStatus && (
 						<Badge
 							size="sm"
@@ -643,7 +673,7 @@ const articleBodyDefault = React.memo(
 							cssOverrides={getBadgeStyles(abTestStatus.palette)}
 							data-testid="ab-test-status"
 						>
-							<ConicalFlaskCircleIcon
+							<ConicalFlaskHeadlineIcon
 								size={'s'}
 								fill={abTestStatus.palette.icon}
 							/>

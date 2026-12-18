@@ -31,6 +31,7 @@ import {
 	AbTestHeadlineErrorType,
 	getCurrentAbTestHeadlineError,
 	hasActiveAbTestOnCard,
+	hasActiveArticleAbTest,
 } from '../../../util/abTests';
 
 const ArticleBodyContainer = styled(CardBody)<{
@@ -38,7 +39,13 @@ const ArticleBodyContainer = styled(CardBody)<{
 	isLive: boolean;
 }>`
 	position: relative;
-	justify-content: space-between;
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+
+	> [data-testid='meta-container'] {
+		grid-column: 1;
+		grid-row: 1 / span 2;
+	}
 	border-top-color: ${({ size, pillarId, isLive }) =>
 		size === 'default' && pillarId && isLive
 			? getPillarColor(pillarId, isLive)
@@ -74,6 +81,7 @@ interface ArticleComponentProps {
 	groupIndex?: number;
 	otherCollectionsOnSameFrontThisCardIsOn?: OtherCollectionsOnSameFrontThisCardIsOn;
 	hasLiveAbTest?: boolean;
+	hasActiveArticleAbTest?: boolean;
 	headlineTestError?: AbTestHeadlineErrorType | null;
 }
 
@@ -129,6 +137,7 @@ class ArticleCard extends React.Component<ComponentProps, ComponentState> {
 			groupIndex,
 			otherCollectionsOnSameFrontThisCardIsOn,
 			hasLiveAbTest,
+			hasActiveArticleAbTest,
 			headlineTestError,
 			hasCapiHeadlineChanged,
 			isHeadlineUpdateIndicatorEnabled,
@@ -206,6 +215,7 @@ class ArticleCard extends React.Component<ComponentProps, ComponentState> {
 									intendedAudienceFromTags(article.tags)
 								}
 								hasLiveAbTest={hasLiveAbTest}
+								hasActiveArticleAbTest={hasActiveArticleAbTest}
 								headlineTestError={headlineTestError}
 								hasCapiHeadlineChanged={hasCapiHeadlineChanged}
 								isHeadlineUpdateIndicatorEnabled={
@@ -233,6 +243,7 @@ const createMapStateToProps = () => {
 		isLoading: boolean;
 		featureFlagPageViewData: boolean;
 		hasLiveAbTest?: boolean;
+		hasActiveArticleAbTest: boolean;
 		headlineTestError: AbTestHeadlineErrorType | null;
 		hasCapiHeadlineChanged: boolean;
 		isHeadlineUpdateIndicatorEnabled: boolean;
@@ -255,6 +266,7 @@ const createMapStateToProps = () => {
 				'page-view-data-visualisation',
 			),
 			hasLiveAbTest: hasLiveAbTest,
+			hasActiveArticleAbTest: hasActiveArticleAbTest(article),
 			headlineTestError: headlineTestError,
 			hasCapiHeadlineChanged: article?.hasCapiHeadlineChanged ?? false,
 			isHeadlineUpdateIndicatorEnabled: selectFeatureValue(

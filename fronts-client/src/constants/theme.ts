@@ -47,6 +47,9 @@ const colors = {
 	orangeBadge: '#FCDDC6',
 	orangeBadgeText: '#693C16',
 	orangeBadgeIcon: '#C96E2A',
+	purpleBadge: '#E4D7F5',
+	purpleBadgeText: '#3B1A66',
+	purpleBadgeIcon: '#6B3FA0',
 	blackTransparent20: 'rgba(0,0,0,0.2)',
 	blackTransparent40: 'rgba(0,0,0,0.4)',
 	blackTransparent60: 'rgba(0,0,0,0.6)',
@@ -163,6 +166,12 @@ const abTestBadge = {
 	},
 };
 
+const articleAbTestBadge = {
+	background: colors.purpleBadge,
+	text: colors.purpleBadgeText,
+	icon: colors.purpleBadgeIcon,
+};
+
 const headlineUpdateBadge = {
 	background: colors.orangeBadge,
 	text: colors.orangeBadgeText,
@@ -209,8 +218,8 @@ const card = {
 };
 
 const thumbnailImage = {
-	width: '83px',
-	height: '66.39px',
+	width: '80px',
+	height: '64px',
 };
 
 const thumbnailImageSquare = {
@@ -240,6 +249,7 @@ export const theme = {
 	thumbnailImagePortrait,
 	abTest,
 	abTestBadge,
+	articleAbTestBadge,
 	headlineUpdateBadge,
 };
 

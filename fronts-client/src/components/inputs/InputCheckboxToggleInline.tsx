@@ -5,7 +5,7 @@ import { WrappedFieldMetaProps, WrappedFieldInputProps } from 'redux-form';
 import InputLabel from './InputLabel';
 import InputContainer from './InputContainer';
 import { theme } from 'constants/theme';
-import { ConicalFlaskIcon } from '../icons/Icons';
+import { ConicalFlaskHeadlineIcon } from '../icons/Icons';
 
 const checkboxHeight = 17;
 const checkboxWidth = 28;
@@ -37,7 +37,7 @@ const Label = styled(InputLabel)<{
 
 const LabelContainer = styled.div`
 	display: flex;
-	gap: 2px;
+	gap: 4px;
 	align-items: center;
 	flex: 1 1 0%;
 `;
@@ -143,8 +143,8 @@ export default ({
 				</Switch>
 				<LabelContainer>
 					{useABTestStyling && (
-						<ConicalFlaskIcon
-							size={'xs'}
+						<ConicalFlaskHeadlineIcon
+							size={'s'}
 							fill={
 								activeABTest
 									? theme.abTest.active.background

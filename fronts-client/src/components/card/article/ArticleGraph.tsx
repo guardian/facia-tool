@@ -20,6 +20,11 @@ class ArticleGraph extends React.Component<ArticleGraphComponentProps> {
 	public render() {
 		const { data } = this.props;
 
+		// Renders nothing without data so its wrapper takes no space
+		if (!data?.data?.length) {
+			return null;
+		}
+
 		return (
 			<>
 				{data && data.totalHits > 0 && (
@@ -28,7 +33,7 @@ class ArticleGraph extends React.Component<ArticleGraphComponentProps> {
 				<AreaChart
 					width={40}
 					height={14}
-					data={data && data.data}
+					data={data.data}
 					margin={{ top: 0, right: 0, left: 0, bottom: 0 }}
 				>
 					<XAxis dataKey="dateTime" hide={true} />

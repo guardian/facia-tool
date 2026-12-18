@@ -1,3 +1,4 @@
+import { CapiArticle } from '../types/Capi';
 import { Card, VariantId, Test } from '../types/Collection';
 
 export const isActiveTest = (test: Test) =>
@@ -10,6 +11,11 @@ const isDraftTest = (test: Test) =>
 
 export const hasActiveAbTestOnCard = (card: Card | undefined) =>
 	!!card?.tests?.some(isActiveTest);
+
+// A Composer article A/B test is in progress once it has started and not ended
+export const hasActiveArticleAbTest = (
+	article: Pick<CapiArticle, 'abTests'> | undefined,
+) => !!article?.abTests?.some((test) => !!test.started && !test.ended);
 
 export const findActiveOrDraftTest = (card: Card) =>
 	card.tests?.find((test) => isActiveTest(test) || isDraftTest(test));

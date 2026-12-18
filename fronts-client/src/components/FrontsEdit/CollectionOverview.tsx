@@ -15,12 +15,19 @@ import {
 	createSelectCollection,
 	createSelectCardsInCollection,
 	createSelectAllLiveAndDraftCardsInCollection,
+	selectExternalArticleFromCard,
 } from 'selectors/shared';
 import EditModeVisibility from 'components/util/EditModeVisibility';
 import { createSelectCollectionIdsWithOpenForms } from 'bundles/frontsUI';
 import { css } from 'styled-components';
-import { ConicalFlaskIcon } from 'components/icons/Icons';
-import { hasActiveAbTestOnCard } from '../../util/abTests';
+import {
+	ConicalFlaskDocumentIcon,
+	ConicalFlaskHeadlineIcon,
+} from 'components/icons/Icons';
+import {
+	hasActiveAbTestOnCard,
+	hasActiveArticleAbTest,
+} from '../../util/abTests';
 
 interface FrontCollectionOverviewContainerProps {
 	frontId: string;
@@ -36,6 +43,7 @@ type FrontCollectionOverviewProps = FrontCollectionOverviewContainerProps & {
 	hasUnpublishedChanges: boolean;
 	hasOpenForms: boolean;
 	liveAndDraftCards: Card[];
+	hasArticleAbTest: boolean;
 };
 
 const Container = styled.div<{
@@ -86,9 +94,9 @@ const TextContainerLeft = styled.div`
 
 const TextContainerRight = styled.div`
 	display: flex;
-	flex-wrap: wrap;
+	flex-direction: column;
 	font-size: 14px;
-	justify-content: center;
+	align-items: center;
 	gap: 2px;
 `;
 
@@ -120,13 +128,16 @@ const StatusWarning = styled(ButtonDefault)`
 `;
 
 const TestIndicator = styled(ButtonDefault)`
+	display: flex;
+	align-items: center;
+	justify-content: center;
 	height: 18px;
 	width: 18px;
 	&&:hover,
 	&&:active {
-		background: ${theme.abTest.active.background};
+		background: transparent;
 	}
-	background: ${theme.abTest.active.background};
+	background: transparent;
 `;
 
 const CollectionOverview = ({
@@ -138,6 +149,7 @@ const CollectionOverview = ({
 	isSelected,
 	hasOpenForms,
 	liveAndDraftCards,
+	hasArticleAbTest,
 }: FrontCollectionOverviewProps) => {
 	return collection ? (
 		<Container
@@ -198,7 +210,24 @@ const CollectionOverview = ({
 				{liveAndDraftCards.some((card) => hasActiveAbTestOnCard(card)) && (
 					<EditModeVisibility visibleMode="fronts">
 						<TestIndicator priority="primary" size="s" title="Active tests">
-							<ConicalFlaskIcon size={'xxs'} fill={'white'} />
+							<ConicalFlaskHeadlineIcon
+								size={'s'}
+								fill={theme.abTest.active.background}
+							/>
+						</TestIndicator>
+					</EditModeVisibility>
+				)}
+				{hasArticleAbTest && (
+					<EditModeVisibility visibleMode="fronts">
+						<TestIndicator
+							priority="primary"
+							size="s"
+							title="Article test in progress"
+						>
+							<ConicalFlaskDocumentIcon
+								size={'s'}
+								fill={theme.articleAbTestBadge.icon}
+							/>
 						</TestIndicator>
 					</EditModeVisibility>
 				)}
@@ -221,24 +250,30 @@ const mapStateToProps = () => {
 			collectionId,
 			browsingStage: collectionSet,
 		}: FrontCollectionOverviewContainerProps,
-	) => ({
-		collection: selectCollection(state, {
-			collectionId,
-		}),
-		cardCount: selectCardsInCollection(state, {
-			collectionSet,
-			collectionId,
-			includeSupportingArticles: false,
-		}).length,
-		hasUnpublishedChanges: selectHasUnpublishedChanges(state, {
-			collectionId,
-		}),
-		hasOpenForms:
-			selectCollectionIdsWithOpenForms(state, { frontId }).indexOf(
+	) => {
+		const liveAndDraftCards = selectLiveAndDraftCards(state, collectionId);
+		return {
+			collection: selectCollection(state, {
 				collectionId,
-			) !== -1,
-		liveAndDraftCards: selectLiveAndDraftCards(state, collectionId),
-	});
+			}),
+			cardCount: selectCardsInCollection(state, {
+				collectionSet,
+				collectionId,
+				includeSupportingArticles: false,
+			}).length,
+			hasUnpublishedChanges: selectHasUnpublishedChanges(state, {
+				collectionId,
+			}),
+			hasOpenForms:
+				selectCollectionIdsWithOpenForms(state, { frontId }).indexOf(
+					collectionId,
+				) !== -1,
+			liveAndDraftCards: liveAndDraftCards,
+			hasArticleAbTest: liveAndDraftCards.some((card) =>
+				hasActiveArticleAbTest(selectExternalArticleFromCard(state, card.uuid)),
+			),
+		};
+	};
 };
 
 const mapDispatchToProps = (
