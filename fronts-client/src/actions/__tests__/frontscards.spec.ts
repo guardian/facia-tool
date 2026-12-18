@@ -53,4 +53,22 @@ describe('Fronts cards actions', () => {
 			);
 		});
 	});
+
+	it('should not add a variant article of an article A/B test', async () => {
+		fetchMock.once('begin:/api/preview', {
+			response: {
+				results: [{ ...capiArticle, isVariantOf: 'some/control' }],
+			},
+		});
+		const store = mockStore(initialState);
+		const card = await store.dispatch(
+			createArticleEntitiesFromDrop(
+				idDrop('internal-code/page/5029528'),
+			) as any,
+		);
+		expect(card).toBeUndefined();
+		const types = store.getActions().map((a: { type: string }) => a.type);
+		expect(types).not.toContain(externalArticleActionNames.fetchSuccess);
+		expect(types).not.toContain(cardsReceived({}).type);
+	});
 });
