@@ -65,6 +65,17 @@ class AclTest extends FreeSpec with Matchers {
       ) should be(AccessGranted)
     }
 
+    "Deny training-only access to fronts shared between training and editorial" in {
+
+      PermissionsChecker.check(
+        hasCommercialPermissions = AccessDenied,
+        hasEditorialPermissions = AccessDenied,
+        hasTrainingPermissions = AccessGranted,
+        hasEmailPermissions = AccessDenied,
+        Set(TrainingPermission, EditorialPermission)
+      ) should be(AccessDenied)
+    }
+
     "Allow access to fronts shared between editorial and commercial if commercial permissions " in {
 
       PermissionsChecker.check(
