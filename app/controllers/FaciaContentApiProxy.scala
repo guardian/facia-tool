@@ -24,7 +24,11 @@ class FaciaContentApiProxy(capi: Capi, val deps: BaseFaciaControllerComponents)(
 ) extends BaseFaciaController(deps)
     with Logging {
   protected def fetchOpenGraph(url: String): Future[OpenGraphData] =
-    OpenGraph.fetch(url, wsClient)(ec, deps.materializer)
+    Future(OpenGraph.fetch(url))(
+      deps.actorSystem.dispatchers.lookup(
+        "pekko.actor.default-blocking-io-dispatcher"
+      )
+    )
   implicit val futures: DefaultFutures =
     new play.api.libs.concurrent.DefaultFutures(
       org.apache.pekko.actor.ActorSystem()
