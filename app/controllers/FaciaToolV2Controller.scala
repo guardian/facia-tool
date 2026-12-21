@@ -8,10 +8,13 @@ import play.api.libs.json.{Json, OFormat}
 import services._
 import updates._
 import util.Acl
-import permissions.{CollectionPermissions, ModifyCollectionsPermissionsCheck}
+import permissions.{
+  BreakingNewsEditCollectionsCheck,
+  CollectionPermissions,
+  ModifyCollectionsPermissionsCheck
+}
 import commands.V2GetCollectionsCommand
 import tools.FaciaApiIO
-import permissions.CollectionPermissions
 
 import scala.concurrent.{ExecutionContext, Future}
 
@@ -32,6 +35,7 @@ class FaciaToolV2Controller(
     val deps: BaseFaciaControllerComponents
 )(implicit ec: ExecutionContext)
     extends BaseFaciaController(deps)
+    with BreakingNewsEditCollectionsCheck
     with ModifyCollectionsPermissionsCheck
     with Logging {
 
@@ -114,35 +118,44 @@ class FaciaToolV2Controller(
 
   def discardCollection(collectionId: String) = AccessAPIAuthAction.async {
     implicit request =>
-      val identity = request.user
-      faciaApiIO
-        .discardCollectionJson(collectionId, identity)
-        .flatMap { maybeCollectionJson =>
-          maybeCollectionJson
-            .map { discardedCollection =>
-              updateActions.archiveDiscardBlock(
-                collectionId,
-                discardedCollection,
-                identity
-              )
-              faciaPress.press(
-                PressCommand.forOneId(collectionId).withPressDraft()
-              )
-              structuredLogger.putLog(
-                LogUpdate(DiscardUpdate(collectionId), identity.email)
-              )
-              collectionService
-                .fetchStoriesVisibleForCollection(
-                  collectionId,
-                  discardedCollection
-                )
-                .map { discardedWithVisibleStories =>
-                  Ok(Json.toJson(discardedWithVisibleStories)).as(
-                    "application/json"
+      withModifyPermissionForCollections(Set(collectionId)) {
+        val collectionPriorities =
+          collectionPermissions.getFrontsPermissionsPriorityByCollectionId(
+            collectionId
+          )
+
+        withModifyGroupPermissionForCollections(collectionPriorities, Set()) {
+          val identity = request.user
+          faciaApiIO
+            .discardCollectionJson(collectionId, identity)
+            .flatMap { maybeCollectionJson =>
+              maybeCollectionJson
+                .map { discardedCollection =>
+                  updateActions.archiveDiscardBlock(
+                    collectionId,
+                    discardedCollection,
+                    identity
                   )
+                  faciaPress.press(
+                    PressCommand.forOneId(collectionId).withPressDraft()
+                  )
+                  structuredLogger.putLog(
+                    LogUpdate(DiscardUpdate(collectionId), identity.email)
+                  )
+                  collectionService
+                    .fetchStoriesVisibleForCollection(
+                      collectionId,
+                      discardedCollection
+                    )
+                    .map { discardedWithVisibleStories =>
+                      Ok(Json.toJson(discardedWithVisibleStories)).as(
+                        "application/json"
+                      )
+                    }
                 }
+                .getOrElse(Future.successful(NotFound))
             }
-            .getOrElse(Future.successful(NotFound))
         }
+      }
   }
 }
