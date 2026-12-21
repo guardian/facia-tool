@@ -43,24 +43,39 @@ class CollectionPermissionsTest extends FreeSpec with Matchers {
     Map()
   )
 
-  val mockConfigAgent: ConfigAgent = mock[ConfigAgent]
-  when(mockConfigAgent.get).thenReturn(Some(configJson))
+  val collectionPermissions = CollectionPermissions(configJson)
+
+  "Cache availability" - {
+    "distinguishes missing configuration from a successful lookup" in {
+      val agent = mock[ConfigAgent]
+      when(agent.get).thenReturn(None, Some(configJson))
+
+      CollectionPermissions.fromCache(agent) shouldBe Left(
+        ConfigurationUnavailable
+      )
+      CollectionPermissions
+        .fromCache(agent)
+        .map(
+          _.getFrontsPermissionsPriorityByCollectionId("a")
+        ) shouldBe Right(Set(CommercialPermission))
+    }
+  }
 
   "Collection Permission correctly inferred" - {
     "a commercial collection" in {
-      CollectionPermissions(mockConfigAgent)
+      collectionPermissions
         .getFrontsPermissionsPriorityByCollectionId("a") should contain(
         CommercialPermission
       )
     }
     "a non commercial collection" in {
-      CollectionPermissions(mockConfigAgent)
+      collectionPermissions
         .getFrontsPermissionsPriorityByCollectionId(
           "c"
         ) should not contain (CommercialPermission)
     }
     "a non editions collection" in {
-      CollectionPermissions(mockConfigAgent)
+      collectionPermissions
         .getFrontsPermissionsPriorityByCollectionId(
           "a"
         ) should not contain (EditionsPermission)
@@ -70,19 +85,19 @@ class CollectionPermissionsTest extends FreeSpec with Matchers {
 
   "Editorial Permission correctly inferred" - {
     "an editorial collection" in {
-      CollectionPermissions(mockConfigAgent)
+      collectionPermissions
         .getFrontsPermissionsPriorityByCollectionId("c") should contain(
         EditorialPermission
       )
     }
     "a non editorial collection" in {
-      CollectionPermissions(mockConfigAgent)
+      collectionPermissions
         .getFrontsPermissionsPriorityByCollectionId(
           "a"
         ) should not contain (EditorialPermission)
     }
     "a non editions collection" in {
-      CollectionPermissions(mockConfigAgent)
+      collectionPermissions
         .getFrontsPermissionsPriorityByCollectionId(
           "c"
         ) should not contain (EditionsPermission)
@@ -92,19 +107,19 @@ class CollectionPermissionsTest extends FreeSpec with Matchers {
 
   "Email Permission correctly inferred" - {
     "an email collection" in {
-      CollectionPermissions(mockConfigAgent)
+      collectionPermissions
         .getFrontsPermissionsPriorityByCollectionId("e") should contain(
         EmailPermission
       )
     }
     "a non email collection" in {
-      CollectionPermissions(mockConfigAgent)
+      collectionPermissions
         .getFrontsPermissionsPriorityByCollectionId(
           "a"
         ) should not contain (EmailPermission)
     }
     "a non editions collection" in {
-      CollectionPermissions(mockConfigAgent)
+      collectionPermissions
         .getFrontsPermissionsPriorityByCollectionId(
           "e"
         ) should not contain (EditionsPermission)
@@ -114,19 +129,19 @@ class CollectionPermissionsTest extends FreeSpec with Matchers {
 
   "Training Permission correctly inferred" - {
     "an training collection" in {
-      CollectionPermissions(mockConfigAgent)
+      collectionPermissions
         .getFrontsPermissionsPriorityByCollectionId("g") should contain(
         TrainingPermission
       )
     }
     "a non training collection" in {
-      CollectionPermissions(mockConfigAgent)
+      collectionPermissions
         .getFrontsPermissionsPriorityByCollectionId(
           "a"
         ) should not contain (TrainingPermission)
     }
     "a non editions collection" in {
-      CollectionPermissions(mockConfigAgent)
+      collectionPermissions
         .getFrontsPermissionsPriorityByCollectionId(
           "g"
         ) should not contain (EditionsPermission)
@@ -136,7 +151,7 @@ class CollectionPermissionsTest extends FreeSpec with Matchers {
 
   "Dual Permissions correctly inferred" - {
     "an commercial AND email collection" in {
-      val s = CollectionPermissions(mockConfigAgent)
+      val s = collectionPermissions
         .getFrontsPermissionsPriorityByCollectionId("x")
       s should contain(CommercialPermission)
       s should contain(EmailPermission)
@@ -146,31 +161,31 @@ class CollectionPermissionsTest extends FreeSpec with Matchers {
 
   "Editions Permission correctly inferred" - {
     "an editions collection" in {
-      CollectionPermissions(mockConfigAgent)
+      collectionPermissions
         .getFrontsPermissionsPriorityByCollectionId("z") should contain(
         EditionsPermission
       )
     }
     "a non commercial collection" in {
-      CollectionPermissions(mockConfigAgent)
+      collectionPermissions
         .getFrontsPermissionsPriorityByCollectionId(
           "z"
         ) should not contain (CommercialPermission)
     }
     "a non editorial collection" in {
-      CollectionPermissions(mockConfigAgent)
+      collectionPermissions
         .getFrontsPermissionsPriorityByCollectionId(
           "z"
         ) should not contain (EditorialPermission)
     }
     "a non training collection" in {
-      CollectionPermissions(mockConfigAgent)
+      collectionPermissions
         .getFrontsPermissionsPriorityByCollectionId(
           "z"
         ) should not contain (TrainingPermission)
     }
     "a non email collection" in {
-      CollectionPermissions(mockConfigAgent)
+      collectionPermissions
         .getFrontsPermissionsPriorityByCollectionId(
           "z"
         ) should not contain (EmailPermission)

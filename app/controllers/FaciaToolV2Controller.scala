@@ -39,20 +39,12 @@ class FaciaToolV2Controller(
     with ModifyCollectionsPermissionsCheck
     with Logging {
 
-  private val collectionPermissions = CollectionPermissions(configAgent)
-
   def getCollections() =
     AccessAPIAuthAction(parse.json[Seq[CollectionSpec]]).async {
       implicit request =>
         val collectionSpecs = request.body.toList
         val collectionIds = collectionSpecs.map(_.id)
-        val collectionPriorities = collectionIds
-          .flatMap({ id =>
-            collectionPermissions.getFrontsPermissionsPriorityByCollectionId(id)
-          })
-          .toSet
-
-        withModifyGroupPermissionForCollections(collectionPriorities, Set()) {
+        def fetchCollections() =
           V2GetCollectionsCommand(collectionService, collectionSpecs)
             .process()
             .map(result =>
@@ -60,7 +52,24 @@ class FaciaToolV2Controller(
                 Ok(Json.toJson(result)).as("application/json")
               }
             )
-        }
+
+        if (collectionIds.isEmpty) fetchCollections()
+        else
+          withCollectionPermissions { collectionPermissions =>
+            val collectionPriorities = collectionIds
+              .flatMap({ id =>
+                collectionPermissions
+                  .getFrontsPermissionsPriorityByCollectionId(id)
+              })
+              .toSet
+
+            withModifyGroupPermissionForCollections(
+              collectionPriorities,
+              Set()
+            ) {
+              fetchCollections()
+            }
+          }
     }
 
   def collectionEdits() = AccessAPIAuthAction.async { implicit request =>
@@ -71,39 +80,41 @@ class FaciaToolV2Controller(
     v2Update match {
       case Some(update) => {
 
-        val collectionPriorities =
-          collectionPermissions.getFrontsPermissionsPriorityByCollectionId(
-            update.id
-          )
-
-        withModifyGroupPermissionForCollections(collectionPriorities, Set()) {
-
-          val identity = request.user
-
-          updateActions.v2UpdateCollection(
-            update.id,
-            update.collection,
-            identity
-          )
-
-          faciaPress.press(
-            PressCommand(
-              Set(update.id),
-              live = false,
-              draft = true
+        withCollectionPermissions { collectionPermissions =>
+          val collectionPriorities =
+            collectionPermissions.getFrontsPermissionsPriorityByCollectionId(
+              update.id
             )
-          )
 
-          structuredLogger.putLog(
-            LogUpdate(
-              V2CollectionUpdate(update.id, update.collection),
-              identity.email
+          withModifyGroupPermissionForCollections(collectionPriorities, Set()) {
+
+            val identity = request.user
+
+            updateActions.v2UpdateCollection(
+              update.id,
+              update.collection,
+              identity
             )
-          )
 
-          Future.successful(
-            Ok(Json.toJson(update.collection)).as("application/json")
-          )
+            faciaPress.press(
+              PressCommand(
+                Set(update.id),
+                live = false,
+                draft = true
+              )
+            )
+
+            structuredLogger.putLog(
+              LogUpdate(
+                V2CollectionUpdate(update.id, update.collection),
+                identity.email
+              )
+            )
+
+            Future.successful(
+              Ok(Json.toJson(update.collection)).as("application/json")
+            )
+          }
         }
 
       }
@@ -118,43 +129,48 @@ class FaciaToolV2Controller(
 
   def discardCollection(collectionId: String) = AccessAPIAuthAction.async {
     implicit request =>
-      withModifyPermissionForCollections(Set(collectionId)) {
-        val collectionPriorities =
-          collectionPermissions.getFrontsPermissionsPriorityByCollectionId(
-            collectionId
-          )
+      withCollectionPermissions { collectionPermissions =>
+        withModifyPermissionForCollections(
+          Set(collectionId),
+          collectionPermissions
+        ) {
+          val collectionPriorities =
+            collectionPermissions.getFrontsPermissionsPriorityByCollectionId(
+              collectionId
+            )
 
-        withModifyGroupPermissionForCollections(collectionPriorities, Set()) {
-          val identity = request.user
-          faciaApiIO
-            .discardCollectionJson(collectionId, identity)
-            .flatMap { maybeCollectionJson =>
-              maybeCollectionJson
-                .map { discardedCollection =>
-                  updateActions.archiveDiscardBlock(
-                    collectionId,
-                    discardedCollection,
-                    identity
-                  )
-                  faciaPress.press(
-                    PressCommand.forOneId(collectionId).withPressDraft()
-                  )
-                  structuredLogger.putLog(
-                    LogUpdate(DiscardUpdate(collectionId), identity.email)
-                  )
-                  collectionService
-                    .fetchStoriesVisibleForCollection(
+          withModifyGroupPermissionForCollections(collectionPriorities, Set()) {
+            val identity = request.user
+            faciaApiIO
+              .discardCollectionJson(collectionId, identity)
+              .flatMap { maybeCollectionJson =>
+                maybeCollectionJson
+                  .map { discardedCollection =>
+                    updateActions.archiveDiscardBlock(
                       collectionId,
-                      discardedCollection
+                      discardedCollection,
+                      identity
                     )
-                    .map { discardedWithVisibleStories =>
-                      Ok(Json.toJson(discardedWithVisibleStories)).as(
-                        "application/json"
+                    faciaPress.press(
+                      PressCommand.forOneId(collectionId).withPressDraft()
+                    )
+                    structuredLogger.putLog(
+                      LogUpdate(DiscardUpdate(collectionId), identity.email)
+                    )
+                    collectionService
+                      .fetchStoriesVisibleForCollection(
+                        collectionId,
+                        discardedCollection
                       )
-                    }
-                }
-                .getOrElse(Future.successful(NotFound))
-            }
+                      .map { discardedWithVisibleStories =>
+                        Ok(Json.toJson(discardedWithVisibleStories)).as(
+                          "application/json"
+                        )
+                      }
+                  }
+                  .getOrElse(Future.successful(NotFound))
+              }
+          }
         }
       }
   }

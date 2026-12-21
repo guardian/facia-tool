@@ -48,6 +48,16 @@ trait ModifyCollectionsPermissionsCheck extends Logging {
   def acl: Acl
   def configAgent: ConfigAgent
 
+  def withCollectionPermissions(
+      block: CollectionPermissions => Future[Result]
+  ): Future[Result] =
+    CollectionPermissions.fromCache(configAgent) match {
+      case Right(snapshot) => block(snapshot)
+      case Left(ConfigurationUnavailable) =>
+        logger.warn("Cannot authorize collections without front configuration")
+        Future.successful(Results.ServiceUnavailable)
+    }
+
   private def testAccess(
       email: String,
       priorities: Set[PermissionsPriority],
@@ -215,22 +225,27 @@ trait BreakingNewsEditCollectionsCheck extends Logging {
   def acl: Acl
   def configAgent: ConfigAgent
 
-  private def testAccess(email: String, collections: Set[String]) = {
+  private def testAccess(
+      email: String,
+      collections: Set[String],
+      snapshot: CollectionPermissions
+  ) = {
     acl.testUserAndCollections(
-      configAgent.getBreakingNewsCollectionIds,
+      snapshot.breakingNewsCollectionIds(config.faciatool.breakingNewsFront),
       Permissions.BreakingNewsAlert,
       "facia-tool-allow-breaking-news-for-all"
     )(email, collections)
   }
 
   def withModifyPermissionForCollections[A](
-      collectionIds: Set[String]
+      collectionIds: Set[String],
+      snapshot: CollectionPermissions
   )(block: => Future[Result])(implicit
       request: UserRequest[A],
       executionContext: ExecutionContext
   ): Future[Result] = {
 
-    testAccess(request.user.email, collectionIds) match {
+    testAccess(request.user.email, collectionIds, snapshot) match {
       case AccessGranted => block
       case AccessDenied =>
         logger.info(
