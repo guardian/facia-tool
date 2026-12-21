@@ -381,6 +381,17 @@ discoveryDocumentUrl=https://example.test/.well-known/openid-configuration
       )
     }
 
+    "rejects live edits if front configuration is unavailable" in {
+      configureV1(List("collection"))
+      when(configAgent.get).thenReturn(None)
+      val result =
+        submitV1(Update(edit("collection", live = true, draft = false)))
+      status(result) shouldBe SERVICE_UNAVAILABLE
+      mockingDetails(updateActions).getInvocations.size() shouldBe 0
+      presses shouldBe Nil
+      mockingDetails(structuredLogger).getInvocations.size() shouldBe 0
+    }
+
     "allows draft edits without launch permission" in {
       configureV1(List("collection"))
       val result =
@@ -401,6 +412,70 @@ discoveryDocumentUrl=https://example.test/.well-known/openid-configuration
       status(result) shouldBe OK
       mockingDetails(updateActions).getInvocations.size() shouldBe 1
       presses shouldBe List(PressCommand(Set("collection"), live = true))
+    }
+
+    "allows live removals with launch permission" in {
+      configureV1(List("collection"))
+      when(permissions.hasPermission(Permissions.LaunchEditorialFronts, email))
+        .thenReturn(true)
+      val result =
+        submitV1(Remove(edit("collection", live = true, draft = false)))
+
+      status(result) shouldBe OK
+      mockingDetails(updateActions).getInvocations.size() shouldBe 1
+      presses shouldBe List(PressCommand(Set("collection"), live = true))
+    }
+
+    "allows both live targets when the user has launch permission for each" in {
+      configureV1(List("editorial"), List("commercial"))
+      when(permissions.hasPermission(Permissions.LaunchEditorialFronts, email))
+        .thenReturn(true)
+      when(permissions.hasPermission(Permissions.LaunchCommercialFronts, email))
+        .thenReturn(true)
+      val result = submitV1(
+        UpdateAndRemove(
+          edit("editorial", live = true, draft = false),
+          edit("commercial", live = true, draft = false)
+        )
+      )
+
+      status(result) shouldBe OK
+      mockingDetails(updateActions).getInvocations.size() shouldBe 2
+      presses shouldBe List(
+        PressCommand(Set("editorial", "commercial"), live = true)
+      )
+    }
+
+    "presses draft as well when a live edit has no separate draft" in {
+      configureV1(List("collection"))
+      when(permissions.hasPermission(Permissions.LaunchEditorialFronts, email))
+        .thenReturn(true)
+      val collection = CollectionJson(
+        List(Trail("article", 0, Some("Test Editor"), None, None)),
+        None,
+        None,
+        new DateTime(0),
+        "Test Editor",
+        email,
+        None,
+        None,
+        None,
+        None
+      )
+      when(
+        updateActions.updateCollectionList(
+          anyString(),
+          any(classOf[UpdateList]),
+          any(classOf[User])
+        )
+      ).thenReturn(Future.successful(Some(collection)))
+
+      val result =
+        submitV1(Update(edit("collection", live = true, draft = false)))
+      status(result) shouldBe OK
+      presses shouldBe List(
+        PressCommand(Set("collection"), live = true, draft = true)
+      )
     }
 
     "allows a mixed operation with launch permission only for its live target and presses each stage correctly" in {
@@ -425,6 +500,83 @@ discoveryDocumentUrl=https://example.test/.well-known/openid-configuration
         }
       }.toSet
       pressTargets shouldBe Set("draft" -> "draft", "live" -> "live")
+    }
+
+    "allows a live update and draft removal with launch permission for the update" in {
+      configureV1(List("draft"), List("live"))
+      when(permissions.hasPermission(Permissions.LaunchCommercialFronts, email))
+        .thenReturn(true)
+      val result = submitV1(
+        UpdateAndRemove(
+          edit("live", live = true, draft = false),
+          edit("draft", live = false, draft = true)
+        )
+      )
+
+      status(result) shouldBe OK
+      presses.toSet shouldBe Set(
+        PressCommand(Set("live"), live = true),
+        PressCommand(Set("draft"), draft = true)
+      )
+    }
+
+    "presses the draft of a live target without a separate draft in a combined edit" in {
+      configureV1(List("draft"), List("live"))
+      when(permissions.hasPermission(Permissions.LaunchCommercialFronts, email))
+        .thenReturn(true)
+      val collection = CollectionJson(
+        List(Trail("article", 0, Some("Test Editor"), None, None)),
+        None,
+        None,
+        new DateTime(0),
+        "Test Editor",
+        email,
+        None,
+        None,
+        None,
+        None
+      )
+      when(
+        updateActions.updateCollectionList(
+          anyString(),
+          any(classOf[UpdateList]),
+          any(classOf[User])
+        )
+      ).thenReturn(Future.successful(Some(collection)))
+      val result = submitV1(
+        UpdateAndRemove(
+          edit("live", live = true, draft = false),
+          edit("draft", live = false, draft = true)
+        )
+      )
+
+      status(result) shouldBe OK
+      presses.toSet shouldBe Set(
+        PressCommand(Set("live"), live = true, draft = true),
+        PressCommand(Set("draft"), draft = true)
+      )
+    }
+
+    "does not press a live target that was not updated" in {
+      configureV1(List("draft", "live"))
+      when(permissions.hasPermission(Permissions.LaunchEditorialFronts, email))
+        .thenReturn(true)
+      when(
+        updateActions.updateCollectionList(
+          anyString(),
+          any(classOf[UpdateList]),
+          any(classOf[User])
+        )
+      ).thenReturn(Future.successful(None))
+      val result = submitV1(
+        UpdateAndRemove(
+          edit("live", live = true, draft = false),
+          edit("draft", live = false, draft = true)
+        )
+      )
+
+      status(result) shouldBe OK
+      presses shouldBe List(PressCommand(Set("draft"), draft = true))
     }
   }
 

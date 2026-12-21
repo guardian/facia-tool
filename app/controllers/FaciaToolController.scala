@@ -244,6 +244,38 @@ class FaciaToolController(
       }
   }
 
+  private def withLaunchPermissionForLiveEdits[A](
+      edits: List[UpdateList]
+  )(block: => Future[Result])(implicit
+      request: UserRequest[A]
+  ): Future[Result] = {
+    val liveEdits = edits.filter(_.live)
+
+    def checkRemaining(remaining: List[UpdateList]): Future[Result] =
+      remaining match {
+        case Nil => block
+        case edit :: tail =>
+          val priorities =
+            collectionPermissions.getFrontsPermissionsPriorityByCollectionId(
+              edit.id
+            )
+          if (priorities.isEmpty) {
+            logger.warn(
+              s"Cannot determine launch permissions for collection ${edit.id}"
+            )
+            Future.successful(ServiceUnavailable)
+          } else
+            withModifyGroupPermissionForCollections(priorities, Set(), true) {
+              checkRemaining(tail)
+            }
+      }
+
+    if (liveEdits.nonEmpty && configAgent.get.isEmpty) {
+      logger.warn("Cannot authorize live collection edits without front config")
+      Future.successful(ServiceUnavailable)
+    } else checkRemaining(liveEdits)
+  }
+
   def collectionEdits(): Action[AnyContent] = AccessAPIAuthAction.async {
     implicit request =>
       FaciaToolMetrics.ApiUsageCount.increment()
@@ -258,34 +290,40 @@ class FaciaToolController(
               collectionPriorities,
               Set()
             ) {
+              withLaunchPermissionForLiveEdits(List(update.update)) {
 
-              val identity = request.user
+                val identity = request.user
 
-              val futureCollectionJson = updateActions
-                .updateCollectionList(update.update.id, update.update, identity)
-              futureCollectionJson.map { maybeCollectionJson =>
-                val updatedCollections =
-                  maybeCollectionJson.map(update.update.id -> _).toMap
-
-                val shouldUpdateLive: Boolean = update.update.live
-
-                val collectionIds = updatedCollections.keySet
-
-                faciaPress.press(
-                  PressCommand(
-                    collectionIds,
-                    live = shouldUpdateLive,
-                    draft = (updatedCollections.values.exists(
-                      _.draft.isEmpty
-                    ) && shouldUpdateLive) || update.update.draft
+                val futureCollectionJson = updateActions
+                  .updateCollectionList(
+                    update.update.id,
+                    update.update,
+                    identity
                   )
-                )
+                futureCollectionJson.map { maybeCollectionJson =>
+                  val updatedCollections =
+                    maybeCollectionJson.map(update.update.id -> _).toMap
 
-                if (updatedCollections.nonEmpty) {
-                  structuredLogger.putLog(LogUpdate(update, identity.email))
-                  Ok(Json.toJson(updatedCollections)).as("application/json")
-                } else
-                  NotFound
+                  val shouldUpdateLive: Boolean = update.update.live
+
+                  val collectionIds = updatedCollections.keySet
+
+                  faciaPress.press(
+                    PressCommand(
+                      collectionIds,
+                      live = shouldUpdateLive,
+                      draft = (updatedCollections.values.exists(
+                        _.draft.isEmpty
+                      ) && shouldUpdateLive) || update.update.draft
+                    )
+                  )
+
+                  if (updatedCollections.nonEmpty) {
+                    structuredLogger.putLog(LogUpdate(update, identity.email))
+                    Ok(Json.toJson(updatedCollections)).as("application/json")
+                  } else
+                    NotFound
+                }
               }
             }
           }
@@ -299,31 +337,33 @@ class FaciaToolController(
               collectionPriorities,
               Set()
             ) {
+              withLaunchPermissionForLiveEdits(List(remove.remove)) {
 
-              val identity = request.user
-              updateActions
-                .updateCollectionFilter(
-                  remove.remove.id,
-                  remove.remove,
-                  identity
-                )
-                .map { maybeCollectionJson =>
-                  val updatedCollections =
-                    maybeCollectionJson.map(remove.remove.id -> _).toMap
-                  val shouldUpdateLive: Boolean = remove.remove.live
-                  val collectionIds = updatedCollections.keySet
-                  faciaPress.press(
-                    PressCommand(
-                      collectionIds,
-                      live = shouldUpdateLive,
-                      draft = (updatedCollections.values.exists(
-                        _.draft.isEmpty
-                      ) && shouldUpdateLive) || remove.remove.draft
-                    )
+                val identity = request.user
+                updateActions
+                  .updateCollectionFilter(
+                    remove.remove.id,
+                    remove.remove,
+                    identity
                   )
-                  structuredLogger.putLog(LogUpdate(remove, identity.email))
-                  Ok(Json.toJson(updatedCollections)).as("application/json")
-                }
+                  .map { maybeCollectionJson =>
+                    val updatedCollections =
+                      maybeCollectionJson.map(remove.remove.id -> _).toMap
+                    val shouldUpdateLive: Boolean = remove.remove.live
+                    val collectionIds = updatedCollections.keySet
+                    faciaPress.press(
+                      PressCommand(
+                        collectionIds,
+                        live = shouldUpdateLive,
+                        draft = (updatedCollections.values.exists(
+                          _.draft.isEmpty
+                        ) && shouldUpdateLive) || remove.remove.draft
+                      )
+                    )
+                    structuredLogger.putLog(LogUpdate(remove, identity.email))
+                    Ok(Json.toJson(updatedCollections)).as("application/json")
+                  }
+              }
             }
           }
         case updateAndRemove: UpdateAndRemove =>
@@ -344,47 +384,59 @@ class FaciaToolController(
               fromCollectionPriorities,
               toCollectionPriorities
             ) {
-              val identity = request.user
-              val futureUpdatedCollections =
-                Future
-                  .sequence(
-                    List(
-                      updateActions
-                        .updateCollectionList(
-                          updateAndRemove.update.id,
-                          updateAndRemove.update,
-                          identity
-                        )
-                        .map(_.map(updateAndRemove.update.id -> _)),
-                      updateActions
-                        .updateCollectionFilter(
-                          updateAndRemove.remove.id,
-                          updateAndRemove.remove,
-                          identity
-                        )
-                        .map(_.map(updateAndRemove.remove.id -> _))
+              withLaunchPermissionForLiveEdits(
+                List(updateAndRemove.update, updateAndRemove.remove)
+              ) {
+                val identity = request.user
+                val futureUpdatedCollections =
+                  Future
+                    .sequence(
+                      List(
+                        updateActions
+                          .updateCollectionList(
+                            updateAndRemove.update.id,
+                            updateAndRemove.update,
+                            identity
+                          )
+                          .map(updateAndRemove.update -> _),
+                        updateActions
+                          .updateCollectionFilter(
+                            updateAndRemove.remove.id,
+                            updateAndRemove.remove,
+                            identity
+                          )
+                          .map(updateAndRemove.remove -> _)
+                      )
                     )
-                  )
-                  .map(_.flatten.toMap)
 
-              futureUpdatedCollections.map { updatedCollections =>
-                val shouldUpdateLive: Boolean =
-                  updateAndRemove.remove.live || updateAndRemove.update.live
-                val shouldUpdateDraft: Boolean =
-                  updateAndRemove.remove.draft || updateAndRemove.update.draft
-                val collectionIds = updatedCollections.keySet
-                faciaPress.press(
-                  PressCommand(
-                    collectionIds,
-                    live = shouldUpdateLive,
-                    draft = (updatedCollections.values.exists(
-                      _.draft.isEmpty
-                    ) && shouldUpdateLive) || shouldUpdateDraft
-                  )
-                )
-                structuredLogger
-                  .putLog(LogUpdate(updateAndRemove, identity.email))
-                Ok(Json.toJson(updatedCollections)).as("application/json")
+                futureUpdatedCollections.map { results =>
+                  val successfulEdits =
+                    results.collect { case (edit, Some(collection)) =>
+                      edit -> collection
+                    }
+                  val updatedCollections =
+                    successfulEdits.map { case (edit, collection) =>
+                      edit.id -> collection
+                    }.toMap
+                  val liveIds = successfulEdits.collect {
+                    case (edit, _) if edit.live =>
+                      edit.id
+                  }.toSet
+                  val draftIds = successfulEdits.collect {
+                    case (edit, collection)
+                        if edit.draft || (edit.live && collection.draft.isEmpty) =>
+                      edit.id
+                  }.toSet
+                  val bothIds = liveIds intersect draftIds
+                  List(
+                    PressCommand(liveIds -- bothIds, live = true),
+                    PressCommand(draftIds -- bothIds, draft = true),
+                    PressCommand(bothIds, live = true, draft = true)
+                  ).filter(_.collectionIds.nonEmpty).foreach(faciaPress.press)
+                  structuredLogger
+                    .putLog(LogUpdate(updateAndRemove, identity.email))
+                  Ok(Json.toJson(updatedCollections)).as("application/json")
+                }
               }
             }
           }
