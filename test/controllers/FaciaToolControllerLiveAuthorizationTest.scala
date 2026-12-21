@@ -19,7 +19,7 @@ import play.api.routing.Router
 import play.api.test.FakeRequest
 import play.api.test.Helpers._
 import services._
-import tools.FaciaApiIO
+import tools.{FaciaApi, FaciaApiIO}
 import updates.{
   BreakingNewsUpdate,
   Remove,
@@ -57,6 +57,7 @@ class FaciaToolControllerLiveAuthorizationTest
   private val faciaPress = mock[FaciaPress]
   private val structuredLogger = mock[StructuredLogger]
   private val faciaApiIO = mock[FaciaApiIO]
+  private val collectionService = mock[CollectionService]
   private val s3FrontsApi = mock[S3FrontsApi]
   private val faciaPressTopic = mock[FaciaPressTopic]
 
@@ -69,6 +70,7 @@ class FaciaToolControllerLiveAuthorizationTest
       faciaPress,
       structuredLogger,
       faciaApiIO,
+      collectionService,
       s3FrontsApi,
       faciaPressTopic
     )
@@ -115,7 +117,7 @@ discoveryDocumentUrl=https://example.test/.well-known/openid-configuration
   private lazy val controller = new FaciaToolController(
     acl,
     mock[FrontsApi],
-    mock[CollectionService],
+    collectionService,
     faciaApiIO,
     updateActions,
     mock[BreakingNewsUpdate],
@@ -124,6 +126,16 @@ discoveryDocumentUrl=https://example.test/.well-known/openid-configuration
     faciaPressTopic,
     configAgent,
     s3FrontsApi,
+    components
+  )(components.executionContext)
+  private lazy val v2DiscardController = new FaciaToolV2Controller(
+    acl,
+    structuredLogger,
+    faciaPress,
+    updateActions,
+    configAgent,
+    collectionService,
+    faciaApiIO,
     components
   )(components.executionContext)
   private lazy val authCookie = controller.generateCookie(
@@ -257,6 +269,11 @@ discoveryDocumentUrl=https://example.test/.well-known/openid-configuration
     mockingDetails(faciaPress).getInvocations.asScala.toList
       .map(_.getArgument[PressCommand](0))
 
+  private def discardLogCount: Int =
+    mockingDetails(structuredLogger).getInvocations.asScala.count(
+      _.getMethod.getName == "putLog"
+    )
+
   private def assertDeniedWithoutEffects(
       result: scala.concurrent.Future[play.api.mvc.Result]
   ): Unit = {
@@ -270,6 +287,151 @@ discoveryDocumentUrl=https://example.test/.well-known/openid-configuration
       mockingDetails(faciaPressTopic).getInvocations.size(),
       mockingDetails(structuredLogger).getInvocations.size()
     ) shouldBe ((UNAUTHORIZED, 0, 0, 0, Nil, 0, 0))
+  }
+
+  "discarding a collection draft" - {
+    List(false, true).foreach { v2 =>
+      val endpoint = if (v2) "v2Discard" else "discard"
+
+      def submit(id: String) = {
+        val action =
+          if (v2) v2DiscardController.discardCollection(id)
+          else controller.discardCollection(id)
+        call(
+          action,
+          FakeRequest(POST, s"/collection/$endpoint/$id").withCookies(authCookie)
+        )
+      }
+
+      def stubDiscard(stored: AtomicReference[Option[CollectionJson]]): Unit = {
+        when(faciaApiIO.discardCollectionJson(anyString(), any(classOf[User])))
+          .thenAnswer { invocation =>
+            val user = invocation.getArgument[User](1)
+            val discarded = stored.get().flatMap(
+              FaciaApi.prepareDiscardCollectionJson(user)
+            )
+            stored.set(discarded)
+            Future.successful(discarded)
+          }
+        when(
+          collectionService.fetchStoriesVisibleForCollection(
+            anyString(),
+            any(classOf[CollectionJson])
+          )
+        ).thenAnswer { invocation =>
+          val id = invocation.getArgument[String](0)
+          val collection = invocation.getArgument[CollectionJson](1)
+          Future.successful(
+            Some(CollectionAndStoriesResponse(id, collection, None))
+          )
+        }
+      }
+
+      def draftCollection: CollectionJson =
+        CollectionJson(
+          List(Trail("live", 0, Some("Editor"), None, None)),
+          Some(List(Trail("draft", 0, Some("Editor"), None, None))),
+          None,
+          new DateTime(0),
+          "Editor",
+          email,
+          None,
+          None,
+          None,
+          None
+        )
+
+      List(false, true).foreach { breakingNews =>
+        s"$endpoint denies ${if (breakingNews) "a breaking-news collection without breaking-news permission"
+          else "a commercial collection without edit permission"} without side effects" in {
+          val id = "target"
+          if (breakingNews) {
+            configureV1(List(id))
+            when(configAgent.getBreakingNewsCollectionIds).thenReturn(Set(id))
+          } else configureV1(Nil, List(id))
+
+          val original = draftCollection
+          val stored =
+            new AtomicReference[Option[CollectionJson]](Some(original))
+          stubDiscard(stored)
+          val responseStatus = status(submit(id))
+
+          (
+            responseStatus,
+            stored.get(),
+            mockingDetails(faciaApiIO).getInvocations.size(),
+            mockingDetails(updateActions).getInvocations.size(),
+            presses,
+            discardLogCount,
+            mockingDetails(collectionService).getInvocations.size()
+          ) shouldBe ((UNAUTHORIZED, Some(original), 0, 0, Nil, 0, 0))
+        }
+      }
+
+      List(false, true).foreach { breakingNews =>
+        s"$endpoint permits an authorized ${if (breakingNews) "breaking-news"
+          else "editorial"} discard" in {
+          val id = "target"
+          configureV1(List(id))
+          if (breakingNews) {
+            when(configAgent.getBreakingNewsCollectionIds).thenReturn(Set(id))
+            when(permissions.hasPermission(Permissions.BreakingNewsAlert, email))
+              .thenReturn(true)
+          }
+          val original = draftCollection
+          val stored =
+            new AtomicReference[Option[CollectionJson]](Some(original))
+          stubDiscard(stored)
+
+          val result = submit(id)
+          status(result) shouldBe OK
+          stored.get().map(c => (c.live, c.draft)) shouldBe Some(
+            (original.live, None)
+          )
+          presses shouldBe List(PressCommand(Set(id), draft = true))
+          mockingDetails(updateActions).getInvocations.asScala.toList
+            .map(_.getMethod.getName) shouldBe List("archiveDiscardBlock")
+          discardLogCount shouldBe 1
+          mockingDetails(collectionService).getInvocations.size() shouldBe
+            (if (v2) 1 else 0)
+          if (v2) {
+            (contentAsJson(result) \ "id").as[String] shouldBe id
+            (contentAsJson(result) \ "collection")
+              .as[CollectionJson]
+              .draft shouldBe None
+          }
+        }
+      }
+
+      s"$endpoint preserves its response for an authorized missing collection" in {
+        val id = "missing"
+        configureV1(List(id))
+        val stored = new AtomicReference[Option[CollectionJson]](None)
+        stubDiscard(stored)
+
+        status(submit(id)) shouldBe (if (v2) NOT_FOUND else OK)
+        stored.get() shouldBe None
+        mockingDetails(updateActions).getInvocations.size() shouldBe 0
+        presses shouldBe Nil
+        discardLogCount shouldBe 0
+        mockingDetails(collectionService).getInvocations.size() shouldBe 0
+      }
+
+      s"$endpoint denies an unauthorized missing collection before lookup" in {
+        val id = "missing"
+        configureV1(Nil, List(id))
+        val stored = new AtomicReference[Option[CollectionJson]](None)
+        stubDiscard(stored)
+
+        status(submit(id)) shouldBe UNAUTHORIZED
+        stored.get() shouldBe None
+        mockingDetails(faciaApiIO).getInvocations.size() shouldBe 0
+        mockingDetails(updateActions).getInvocations.size() shouldBe 0
+        presses shouldBe Nil
+        discardLogCount shouldBe 0
+        mockingDetails(collectionService).getInvocations.size() shouldBe 0
+      }
+    }
   }
 
   "POST /treats" - {
