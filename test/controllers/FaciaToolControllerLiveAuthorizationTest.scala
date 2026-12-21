@@ -701,6 +701,27 @@ discoveryDocumentUrl=https://example.test/.well-known/openid-configuration
       mockingDetails(structuredLogger).getInvocations.size() shouldBe 0
     }
 
+    "rejects draft edits without side effects if front configuration is unavailable" in {
+      configureV1(Nil, List("commercial"))
+      acl.testUser(
+        Permissions.LaunchCommercialFronts,
+        "facia-tool-allow-launch-commercial-fronts-for-all"
+      )(email) shouldBe AccessDenied
+      when(configAgent.get).thenReturn(None)
+      val result =
+        submitV1(Update(edit("commercial", live = false, draft = true)))
+
+      (
+        status(result),
+        mockingDetails(updateActions).getInvocations.size(),
+        mockingDetails(faciaApiIO).getInvocations.size(),
+        mockingDetails(s3FrontsApi).getInvocations.size(),
+        presses,
+        mockingDetails(faciaPressTopic).getInvocations.size(),
+        mockingDetails(structuredLogger).getInvocations.size()
+      ) shouldBe ((SERVICE_UNAVAILABLE, 0, 0, 0, Nil, 0, 0))
+    }
+
     "allows draft edits without launch permission" in {
       configureV1(List("collection"))
       val result =
