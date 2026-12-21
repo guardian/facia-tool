@@ -314,6 +314,21 @@ discoveryDocumentUrl=https://example.test/.well-known/openid-configuration
       presses shouldBe List(PressCommand(Set("first", "second"), live = true))
     }
 
+    "authorizes the actual targets rather than an unrelated URL collection" in {
+      configureTreats(List("first", "second"), List("commercial"))
+      val result = submitTreats(
+        "commercial",
+        UpdateAndRemove(
+          edit("first", live = false, draft = false),
+          edit("second", live = false, draft = false)
+        )
+      )
+
+      status(result) shouldBe OK
+      mockingDetails(updateActions).getInvocations.size() shouldBe 2
+      presses shouldBe List(PressCommand(Set("first", "second"), live = true))
+    }
+
     "allows an authorized move within one collection" in {
       configureTreats(List("collection"))
       val result = submitTreats(
@@ -335,7 +350,10 @@ discoveryDocumentUrl=https://example.test/.well-known/openid-configuration
         configureTreats(List("editorial"), List("commercial"))
         val body = edit("commercial", live = false, draft = false)
         val result =
-          submitTreats("editorial", if (isUpdate) Update(body) else Remove(body))
+          submitTreats(
+            "editorial",
+            if (isUpdate) Update(body) else Remove(body)
+          )
 
         status(result) shouldBe OK
         val invocation =
@@ -343,6 +361,19 @@ discoveryDocumentUrl=https://example.test/.well-known/openid-configuration
         invocation.size shouldBe 1
         invocation.head.getArgument[String](0) shouldBe "editorial"
         presses shouldBe List(PressCommand(Set("editorial"), live = true))
+      }
+
+      s"rejects a standalone ${if (isUpdate) "update"
+        else "removal"} when the URL collection is unauthorized" in {
+        configureTreats(List("editorial"), List("commercial"))
+        val body = edit("editorial", live = false, draft = false)
+
+        assertDeniedWithoutEffects(
+          submitTreats(
+            "commercial",
+            if (isUpdate) Update(body) else Remove(body)
+          )
+        )
       }
     }
   }
