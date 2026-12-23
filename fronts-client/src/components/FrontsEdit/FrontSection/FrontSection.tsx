@@ -371,19 +371,31 @@ class FrontSection extends React.Component<
 		return `${baseUrl}${frontId}`;
 	};
 
-	private getEmailFrontUrl(baseUrl: string): string {
+	private getEmailFrontUrl(
+		baseUrl: string,
+		target: 'live' | 'preview',
+	): string {
 		const url = new URL(baseUrl);
 		url.searchParams.set(
 			'cacheBust',
 			this.getCurrentEmailCacheBust().toString(),
 		);
+		/**
+		 * This query parameter will change the way the email-rendering service processes the request:
+		 * Set to 'live' and it will render the live (launched) front.
+		 * Set to 'preview' and it will render the draft front.
+		 */
+		url.searchParams.set('render-mode', target);
 		return url.toString();
 	}
 
-	private handleEmailFrontLinkClick = (baseUrl: string, target: string) => {
+	private handleEmailFrontLinkClick = (
+		baseUrl: string,
+		target: 'live' | 'preview',
+	) => {
 		return (event: React.MouseEvent<HTMLAnchorElement>) => {
 			event.preventDefault();
-			window.open(this.getEmailFrontUrl(baseUrl), target);
+			window.open(this.getEmailFrontUrl(baseUrl, target), target);
 		};
 	};
 

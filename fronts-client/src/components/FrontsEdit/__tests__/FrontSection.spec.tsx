@@ -138,7 +138,7 @@ describe('FrontSection component', () => {
 		fireEvent.click(previewLink);
 
 		expect(openSpy).toHaveBeenCalledWith(
-			'https://preview.code.dev-gutools.co.uk/responsive-viewer/https://email-rendering-preview.code.dev-gutools.co.uk/fronts/email/morning-briefing?cacheBust=5000',
+			'https://preview.code.dev-gutools.co.uk/responsive-viewer/https://email-rendering-preview.code.dev-gutools.co.uk/fronts/email/morning-briefing?cacheBust=5000&render-mode=preview',
 			'preview',
 		);
 	});
@@ -175,7 +175,7 @@ describe('FrontSection component', () => {
 		fireEvent.click(previewLink);
 
 		expect(openSpy).toHaveBeenCalledWith(
-			'https://preview.gutools.co.uk/responsive-viewer/https://email-rendering-preview.gutools.co.uk/fronts/email/morning-briefing?cacheBust=5000',
+			'https://preview.gutools.co.uk/responsive-viewer/https://email-rendering-preview.gutools.co.uk/fronts/email/morning-briefing?cacheBust=5000&render-mode=preview',
 			'preview',
 		);
 	});
@@ -212,7 +212,7 @@ describe('FrontSection component', () => {
 		fireEvent.click(liveLink);
 
 		expect(openSpy).toHaveBeenCalledWith(
-			'https://email-rendering-preview.code.dev-gutools.co.uk/fronts/email/morning-briefing?cacheBust=5000',
+			'https://email-rendering-preview.code.dev-gutools.co.uk/fronts/email/morning-briefing?cacheBust=5000&render-mode=live',
 			'live',
 		);
 	});
@@ -249,7 +249,7 @@ describe('FrontSection component', () => {
 		fireEvent.click(liveLink);
 
 		expect(openSpy).toHaveBeenCalledWith(
-			'https://email-rendering-preview.gutools.co.uk/fronts/email/morning-briefing?cacheBust=5000',
+			'https://email-rendering-preview.gutools.co.uk/fronts/email/morning-briefing?cacheBust=5000&render-mode=live',
 			'live',
 		);
 	});
@@ -287,17 +287,17 @@ describe('FrontSection component', () => {
 
 		expect(openSpy).toHaveBeenNthCalledWith(
 			1,
-			'https://email-rendering-preview.code.dev-gutools.co.uk/fronts/email/morning-briefing?cacheBust=0',
+			'https://email-rendering-preview.code.dev-gutools.co.uk/fronts/email/morning-briefing?cacheBust=0&render-mode=live',
 			'live',
 		);
 		expect(openSpy).toHaveBeenNthCalledWith(
 			2,
-			'https://email-rendering-preview.code.dev-gutools.co.uk/fronts/email/morning-briefing?cacheBust=0',
+			'https://email-rendering-preview.code.dev-gutools.co.uk/fronts/email/morning-briefing?cacheBust=0&render-mode=live',
 			'live',
 		);
 		expect(openSpy).toHaveBeenNthCalledWith(
 			3,
-			'https://email-rendering-preview.code.dev-gutools.co.uk/fronts/email/morning-briefing?cacheBust=0',
+			'https://email-rendering-preview.code.dev-gutools.co.uk/fronts/email/morning-briefing?cacheBust=0&render-mode=live',
 			'live',
 		);
 	});
