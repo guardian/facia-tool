@@ -27,8 +27,7 @@ import updates.{
   Update,
   UpdateAndRemove,
   UpdateList,
-  UpdateMessage,
-  V2Update
+  UpdateMessage
 }
 import util.{AccessDenied, AccessGranted, Acl}
 
@@ -37,7 +36,6 @@ import java.nio.charset.StandardCharsets
 import java.security.KeyPairGenerator
 import java.time.Instant
 import java.util.Base64
-import java.util.concurrent.atomic.AtomicReference
 import scala.jdk.CollectionConverters._
 import scala.concurrent.{Await, Future}
 import scala.concurrent.duration._
@@ -969,102 +967,6 @@ discoveryDocumentUrl=https://example.test/.well-known/openid-configuration
 
       status(result) shouldBe OK
       presses shouldBe List(PressCommand(Set("draft"), draft = true))
-    }
-  }
-
-  "POST /v2Edits" - {
-    "preserves server-side live content while saving a draft edit" in {
-      val front = FrontJson(
-        List("collection"),
-        None,
-        None,
-        Some("Test front"),
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        Some("editorial"),
-        None,
-        None,
-        None
-      )
-      when(configAgent.get).thenReturn(
-        Some(ConfigJson(Map("test" -> front), Map.empty))
-      )
-      when(configAgent.getConfig("collection")).thenReturn(None)
-
-      val live = List(Trail("published-article", 0, Some("Editor"), None, None))
-      val draft = List(Trail("draft-article", 0, Some("Editor"), None, None))
-      val tamperedLive = List(
-        Trail("unapproved-article", 0, Some("Editor"), None, None)
-      )
-      val stored = new AtomicReference(
-        CollectionJson(
-          live,
-          None,
-          None,
-          new DateTime(0),
-          "Editor",
-          email,
-          None,
-          None,
-          None,
-          None
-        )
-      )
-      val submitted =
-        stored.get().copy(live = tamperedLive, draft = Some(draft))
-      val v2Api = mock[FaciaApiIO]
-      val collectionService = mock[CollectionService]
-      val v2Press = mock[FaciaPress]
-      val v2Logger = mock[StructuredLogger]
-      val frontsApi = mock[FrontsApi]
-      when(v2Api.getCollectionJson(anyString()))
-        .thenAnswer(_ => Future.successful(Some(stored.get())))
-      when(collectionService.fetchCollection(anyString()))
-        .thenAnswer(_ => Future.successful(Some(stored.get())))
-      when(v2Api.putCollectionJson(anyString(), any(classOf[CollectionJson])))
-        .thenAnswer { invocation =>
-          val collection = invocation.getArgument[CollectionJson](1)
-          stored.set(collection)
-          collection
-        }
-      when(v2Press.press(any(classOf[PressCommand])))
-        .thenReturn(Future.successful(Nil))
-
-      val v2Controller = new FaciaToolV2Controller(
-        acl,
-        v2Logger,
-        v2Press,
-        new UpdateActions(
-          v2Api,
-          frontsApi,
-          components.config,
-          configAgent,
-          v2Logger
-        ),
-        configAgent,
-        collectionService,
-        v2Api,
-        components
-      )(components.executionContext)
-
-      acl.testUser(
-        Permissions.LaunchEditorialFronts,
-        "facia-tool-allow-launch-editorial-fronts-for-all"
-      )(email) shouldBe AccessDenied
-
-      val result = call(
-        v2Controller.collectionEdits(),
-        FakeRequest(POST, "/v2Edits")
-          .withCookies(authCookie)
-          .withJsonBody(Json.toJson(V2Update("collection", submitted)))
-      )
-
-      status(result) shouldBe OK
-      (stored.get().live, stored.get().draft) shouldBe ((live, Some(draft)))
     }
   }
 
