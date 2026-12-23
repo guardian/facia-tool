@@ -206,13 +206,13 @@ describe('FrontSection component', () => {
 
 		expect(liveLink).toHaveAttribute(
 			'href',
-			'https://email-rendering.code.dev-guardianapis.com/fronts/email/morning-briefing',
+			'https://email-rendering-preview.code.dev-gutools.co.uk/fronts/email/morning-briefing',
 		);
 
 		fireEvent.click(liveLink);
 
 		expect(openSpy).toHaveBeenCalledWith(
-			'https://email-rendering.code.dev-guardianapis.com/fronts/email/morning-briefing?cacheBust=5000',
+			'https://email-rendering-preview.code.dev-gutools.co.uk/fronts/email/morning-briefing?cacheBust=5000',
 			'live',
 		);
 	});
@@ -243,13 +243,13 @@ describe('FrontSection component', () => {
 
 		expect(liveLink).toHaveAttribute(
 			'href',
-			'https://email-rendering.guardianapis.com/fronts/email/morning-briefing',
+			'https://email-rendering-preview.gutools.co.uk/fronts/email/morning-briefing',
 		);
 
 		fireEvent.click(liveLink);
 
 		expect(openSpy).toHaveBeenCalledWith(
-			'https://email-rendering.guardianapis.com/fronts/email/morning-briefing?cacheBust=5000',
+			'https://email-rendering-preview.gutools.co.uk/fronts/email/morning-briefing?cacheBust=5000',
 			'live',
 		);
 	});
@@ -287,17 +287,17 @@ describe('FrontSection component', () => {
 
 		expect(openSpy).toHaveBeenNthCalledWith(
 			1,
-			'https://email-rendering.code.dev-guardianapis.com/fronts/email/morning-briefing?cacheBust=0',
+			'https://email-rendering-preview.code.dev-gutools.co.uk/fronts/email/morning-briefing?cacheBust=0',
 			'live',
 		);
 		expect(openSpy).toHaveBeenNthCalledWith(
 			2,
-			'https://email-rendering.code.dev-guardianapis.com/fronts/email/morning-briefing?cacheBust=0',
+			'https://email-rendering-preview.code.dev-gutools.co.uk/fronts/email/morning-briefing?cacheBust=0',
 			'live',
 		);
 		expect(openSpy).toHaveBeenNthCalledWith(
 			3,
-			'https://email-rendering.code.dev-guardianapis.com/fronts/email/morning-briefing?cacheBust=0',
+			'https://email-rendering-preview.code.dev-gutools.co.uk/fronts/email/morning-briefing?cacheBust=0',
 			'live',
 		);
 	});
