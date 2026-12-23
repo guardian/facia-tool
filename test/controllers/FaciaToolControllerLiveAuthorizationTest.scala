@@ -210,6 +210,47 @@ discoveryDocumentUrl=https://example.test/.well-known/openid-configuration
         .withJsonBody(Json.toJson(update))
     )
 
+  private def configureTreats(
+      editorialIds: List[String],
+      commercialIds: List[String] = Nil
+  ): Unit = {
+    configureV1(editorialIds, commercialIds)
+    val collection = CollectionJson(
+      Nil,
+      None,
+      None,
+      new DateTime(0),
+      "Test Editor",
+      email,
+      None,
+      None,
+      None,
+      None
+    )
+    when(
+      updateActions.updateTreats(
+        anyString(),
+        any(classOf[UpdateList]),
+        any(classOf[User])
+      )
+    ).thenReturn(Future.successful(Some(collection)))
+    when(
+      updateActions.removeTreats(
+        anyString(),
+        any(classOf[UpdateList]),
+        any(classOf[User])
+      )
+    ).thenReturn(Future.successful(Some(collection)))
+  }
+
+  private def submitTreats(collectionId: String, update: UpdateMessage) =
+    call(
+      controller.treatEdits(collectionId),
+      FakeRequest(POST, s"/treats/$collectionId")
+        .withCookies(authCookie)
+        .withJsonBody(Json.toJson(update))
+    )
+
   private def presses: List[PressCommand] =
     mockingDetails(faciaPress).getInvocations.asScala.toList
       .map(_.getArgument[PressCommand](0))
@@ -227,6 +268,112 @@ discoveryDocumentUrl=https://example.test/.well-known/openid-configuration
       mockingDetails(faciaPressTopic).getInvocations.size(),
       mockingDetails(structuredLogger).getInvocations.size()
     ) shouldBe ((UNAUTHORIZED, 0, 0, 0, Nil, 0, 0))
+  }
+
+  "POST /treats" - {
+    List(true, false).foreach { unauthorizedIsUpdate =>
+      s"rejects the entire move when the unauthorized collection is ${if (unauthorizedIsUpdate) "the update"
+        else "the removal"}" in {
+        configureTreats(List("editorial"), List("commercial"))
+        val updateId =
+          if (unauthorizedIsUpdate) "commercial" else "editorial"
+        val removeId =
+          if (unauthorizedIsUpdate) "editorial" else "commercial"
+
+        assertDeniedWithoutEffects(
+          submitTreats(
+            "editorial",
+            UpdateAndRemove(
+              edit(updateId, live = false, draft = false),
+              edit(removeId, live = false, draft = false)
+            )
+          )
+        )
+      }
+    }
+
+    "allows an authorized move between different collections" in {
+      configureTreats(List("first", "second"))
+      val result = submitTreats(
+        "first",
+        UpdateAndRemove(
+          edit("first", live = false, draft = false),
+          edit("second", live = false, draft = false)
+        )
+      )
+
+      status(result) shouldBe OK
+      val writes = mockingDetails(updateActions).getInvocations.asScala.toList
+        .map(invocation =>
+          invocation.getMethod.getName -> invocation.getArgument[String](0)
+        )
+        .toSet
+      writes shouldBe Set("updateTreats" -> "first", "removeTreats" -> "second")
+      presses shouldBe List(PressCommand(Set("first", "second"), live = true))
+    }
+
+    "authorizes the actual targets rather than an unrelated URL collection" in {
+      configureTreats(List("first", "second"), List("commercial"))
+      val result = submitTreats(
+        "commercial",
+        UpdateAndRemove(
+          edit("first", live = false, draft = false),
+          edit("second", live = false, draft = false)
+        )
+      )
+
+      status(result) shouldBe OK
+      mockingDetails(updateActions).getInvocations.size() shouldBe 2
+      presses shouldBe List(PressCommand(Set("first", "second"), live = true))
+    }
+
+    "allows an authorized move within one collection" in {
+      configureTreats(List("collection"))
+      val result = submitTreats(
+        "collection",
+        UpdateAndRemove(
+          edit("collection", live = false, draft = false),
+          edit("collection", live = false, draft = false)
+        )
+      )
+
+      status(result) shouldBe OK
+      mockingDetails(updateActions).getInvocations.size() shouldBe 2
+      presses shouldBe List(PressCommand(Set("collection"), live = true))
+    }
+
+    List(true, false).foreach { isUpdate =>
+      s"uses the URL collection for a standalone ${if (isUpdate) "update"
+        else "removal"}" in {
+        configureTreats(List("editorial"), List("commercial"))
+        val body = edit("commercial", live = false, draft = false)
+        val result =
+          submitTreats(
+            "editorial",
+            if (isUpdate) Update(body) else Remove(body)
+          )
+
+        status(result) shouldBe OK
+        val invocation =
+          mockingDetails(updateActions).getInvocations.asScala.toList
+        invocation.size shouldBe 1
+        invocation.head.getArgument[String](0) shouldBe "editorial"
+        presses shouldBe List(PressCommand(Set("editorial"), live = true))
+      }
+
+      s"rejects a standalone ${if (isUpdate) "update"
+        else "removal"} when the URL collection is unauthorized" in {
+        configureTreats(List("editorial"), List("commercial"))
+        val body = edit("editorial", live = false, draft = false)
+
+        assertDeniedWithoutEffects(
+          submitTreats(
+            "commercial",
+            if (isUpdate) Update(body) else Remove(body)
+          )
+        )
+      }
+    }
   }
 
   "POST /edits" - {
