@@ -1,0 +1,584 @@
+package controllers
+
+import com.gu.facia.client.models.{CollectionJson, ConfigJson, FrontJson, Trail}
+import com.gu.pandomainauth.{PanDomainAuthSettingsRefresher, S3BucketLoader}
+import com.gu.pandomainauth.model.{AuthenticatedUser, User}
+import com.gu.permissions.PermissionsProvider
+import conf.ApplicationConfiguration
+import frontsapi.model.UpdateActions
+import org.apache.pekko.stream.Materializer
+import org.joda.time.DateTime
+import org.mockito.ArgumentMatchers.{any, anyString}
+import org.mockito.Mockito.{mockingDetails, reset, when}
+import org.scalatest.{BeforeAndAfterAll, BeforeAndAfterEach, FreeSpec, Matchers}
+import org.scalatestplus.mockito.MockitoSugar
+import permissions.Permissions
+import play.api.ApplicationLoader
+import play.api.libs.json.Json
+import play.api.routing.Router
+import play.api.test.FakeRequest
+import play.api.test.Helpers._
+import services._
+import tools.FaciaApiIO
+import updates.{
+  BreakingNewsUpdate,
+  Remove,
+  StructuredLogger,
+  Update,
+  UpdateAndRemove,
+  UpdateList,
+  UpdateMessage
+}
+import util.{AccessDenied, AccessGranted, Acl}
+
+import java.io.ByteArrayInputStream
+import java.nio.charset.StandardCharsets
+import java.security.KeyPairGenerator
+import java.time.Instant
+import java.util.Base64
+import scala.jdk.CollectionConverters._
+import scala.concurrent.{Await, Future}
+import scala.concurrent.duration._
+
+class FaciaToolControllerLiveAuthorizationTest
+    extends FreeSpec
+    with Matchers
+    with MockitoSugar
+    with BeforeAndAfterAll
+    with BeforeAndAfterEach {
+  private val email = "test.editor@guardian.co.uk"
+  private val permissions = mock[PermissionsProvider]
+
+  private val acl = new Acl(permissions)
+  private val configAgent = mock[ConfigAgent]
+  private val updateActions = mock[UpdateActions]
+  private val faciaPress = mock[FaciaPress]
+  private val structuredLogger = mock[StructuredLogger]
+  private val faciaApiIO = mock[FaciaApiIO]
+  private val s3FrontsApi = mock[S3FrontsApi]
+  private val faciaPressTopic = mock[FaciaPressTopic]
+
+  override protected def beforeEach(): Unit = {
+    super.beforeEach()
+    reset(
+      permissions,
+      configAgent,
+      updateActions,
+      faciaPress,
+      structuredLogger,
+      faciaApiIO,
+      s3FrontsApi,
+      faciaPressTopic
+    )
+    when(permissions.hasPermission(Permissions.FrontsAccess, email))
+      .thenReturn(true)
+    when(permissions.hasPermission(Permissions.EditEditorialFronts, email))
+      .thenReturn(true)
+  }
+
+  private lazy val components = new BaseFaciaControllerComponents(
+    ApplicationLoader.Context.create(play.api.Environment.simple())
+  ) {
+    override val config =
+      new ApplicationConfiguration(context.initialConfiguration, isProd = false)
+    override lazy val permissions: PermissionsProvider =
+      FaciaToolControllerLiveAuthorizationTest.this.permissions
+    override lazy val router: Router = Router.empty
+    override lazy val httpFilters = Seq.empty
+    override lazy val panDomainSettings: PanDomainAuthSettingsRefresher = {
+      val generator = KeyPairGenerator.getInstance("RSA")
+      generator.initialize(2048)
+      val keyPair = generator.generateKeyPair()
+      val encoder = Base64.getEncoder
+      val settings =
+        s"""publicKey=${encoder.encodeToString(keyPair.getPublic.getEncoded)}
+privateKey=${encoder.encodeToString(keyPair.getPrivate.getEncoded)}
+cookieName=live-authorization-test-auth
+clientId=test-client-id
+clientSecret=test-client-secret
+discoveryDocumentUrl=https://example.test/.well-known/openid-configuration
+"""
+      PanDomainAuthSettingsRefresher(
+        domain = "local.dev-gutools.co.uk",
+        system = "fronts",
+        s3BucketLoader = new S3BucketLoader {
+          override def inputStreamFetching(path: String): ByteArrayInputStream =
+            new ByteArrayInputStream(settings.getBytes(StandardCharsets.UTF_8))
+        }
+      )
+    }
+  }
+
+  implicit private lazy val materializer: Materializer = components.materializer
+  private lazy val controller = new FaciaToolController(
+    acl,
+    mock[FrontsApi],
+    mock[CollectionService],
+    faciaApiIO,
+    updateActions,
+    mock[BreakingNewsUpdate],
+    structuredLogger,
+    faciaPress,
+    faciaPressTopic,
+    configAgent,
+    s3FrontsApi,
+    components
+  )(components.executionContext)
+  private lazy val authCookie = controller.generateCookie(
+    AuthenticatedUser(
+      user = User("Test", "Editor", email, None),
+      authenticatingSystem = "fronts",
+      authenticatedIn = Set("fronts"),
+      expires = Instant.now().plusSeconds(3600),
+      multiFactor = true
+    )
+  )
+
+  private def configureV1(
+      editorialIds: List[String],
+      commercialIds: List[String] = Nil
+  ): Unit = {
+    def front(ids: List[String], priority: String): FrontJson =
+      FrontJson(
+        ids,
+        None,
+        None,
+        Some("Test front"),
+        None,
+        None,
+        None,
+        None,
+        None,
+        None,
+        Some(priority),
+        None,
+        None,
+        None
+      )
+
+    when(configAgent.get).thenReturn(
+      Some(
+        ConfigJson(
+          Map(
+            "editorial" -> front(editorialIds, "editorial"),
+            "commercial" -> front(commercialIds, "commercial")
+          ),
+          Map.empty
+        )
+      )
+    )
+    when(configAgent.getBreakingNewsCollectionIds).thenReturn(Set.empty)
+
+    val collection = CollectionJson(
+      List(Trail("article", 0, Some("Test Editor"), None, None)),
+      Some(List(Trail("draft", 0, Some("Test Editor"), None, None))),
+      None,
+      new DateTime(0),
+      "Test Editor",
+      email,
+      None,
+      None,
+      None,
+      None
+    )
+    when(
+      updateActions.updateCollectionList(
+        anyString(),
+        any(classOf[UpdateList]),
+        any(classOf[User])
+      )
+    ).thenReturn(Future.successful(Some(collection)))
+    when(
+      updateActions.updateCollectionFilter(
+        anyString(),
+        any(classOf[UpdateList]),
+        any(classOf[User])
+      )
+    ).thenReturn(Future.successful(Some(collection)))
+    when(faciaPress.press(any(classOf[PressCommand])))
+      .thenReturn(Future.successful(Nil))
+  }
+
+  private def edit(id: String, live: Boolean, draft: Boolean): UpdateList =
+    UpdateList(id, "article", None, None, None, live, draft)
+
+  private def submitV1(update: UpdateMessage) =
+    call(
+      controller.collectionEdits(),
+      FakeRequest(POST, "/edits")
+        .withCookies(authCookie)
+        .withJsonBody(Json.toJson(update))
+    )
+
+  private def presses: List[PressCommand] =
+    mockingDetails(faciaPress).getInvocations.asScala.toList
+      .map(_.getArgument[PressCommand](0))
+
+  private def assertDeniedWithoutEffects(
+      result: scala.concurrent.Future[play.api.mvc.Result]
+  ): Unit = {
+    val responseStatus = status(result)
+    (
+      responseStatus,
+      mockingDetails(updateActions).getInvocations.size(),
+      mockingDetails(faciaApiIO).getInvocations.size(),
+      mockingDetails(s3FrontsApi).getInvocations.size(),
+      presses,
+      mockingDetails(faciaPressTopic).getInvocations.size(),
+      mockingDetails(structuredLogger).getInvocations.size()
+    ) shouldBe ((UNAUTHORIZED, 0, 0, 0, Nil, 0, 0))
+  }
+
+  "POST /edits" - {
+    "rejects a live update from an editor without launch permission without side effects" in {
+      val front = FrontJson(
+        List("collection"),
+        None,
+        None,
+        Some("Test front"),
+        None,
+        None,
+        None,
+        None,
+        None,
+        None,
+        Some("editorial"),
+        None,
+        None,
+        None
+      )
+      when(configAgent.get).thenReturn(
+        Some(ConfigJson(Map("test" -> front), Map.empty))
+      )
+      when(configAgent.getBreakingNewsCollectionIds).thenReturn(Set.empty)
+
+      val updatedCollection = CollectionJson(
+        List(Trail("article", 0, Some("Test Editor"), None, None)),
+        None,
+        None,
+        new DateTime(0),
+        "Test Editor",
+        email,
+        None,
+        None,
+        None,
+        None
+      )
+      when(
+        updateActions.updateCollectionList(
+          anyString(),
+          any(classOf[UpdateList]),
+          any(classOf[User])
+        )
+      ).thenReturn(Future.successful(Some(updatedCollection)))
+      when(faciaPress.press(any(classOf[PressCommand])))
+        .thenReturn(Future.successful(Nil))
+
+      acl.testUser(
+        Permissions.EditEditorialFronts,
+        "facia-tool-allow-edit-editorial-fronts-for-all"
+      )(email) shouldBe AccessGranted
+      acl.testUser(
+        Permissions.LaunchEditorialFronts,
+        "facia-tool-allow-launch-editorial-fronts-for-all"
+      )(email) shouldBe AccessDenied
+
+      val update: UpdateMessage = Update(
+        UpdateList(
+          "collection",
+          "article",
+          None,
+          None,
+          None,
+          live = true,
+          draft = false
+        )
+      )
+      val result = call(
+        controller.collectionEdits(),
+        FakeRequest(POST, "/edits")
+          .withCookies(authCookie)
+          .withJsonBody(Json.toJson(update))
+      )
+
+      val responseStatus = status(result)
+      val presses = mockingDetails(faciaPress).getInvocations.asScala.toList
+        .map(_.getArgument[PressCommand](0))
+
+      (
+        responseStatus,
+        mockingDetails(updateActions).getInvocations.size(),
+        mockingDetails(faciaApiIO).getInvocations.size(),
+        mockingDetails(s3FrontsApi).getInvocations.size(),
+        presses,
+        mockingDetails(faciaPressTopic).getInvocations.size(),
+        mockingDetails(structuredLogger).getInvocations.size()
+      ) shouldBe ((UNAUTHORIZED, 0, 0, 0, Nil, 0, 0))
+    }
+
+    "rejects a live removal without launch permission and without side effects" in {
+      configureV1(List("collection"))
+      assertDeniedWithoutEffects(
+        submitV1(Remove(edit("collection", live = true, draft = false)))
+      )
+    }
+
+    "rejects both sides of a mixed operation before writing when its update targets live" in {
+      configureV1(List("update", "remove"))
+      assertDeniedWithoutEffects(
+        submitV1(
+          UpdateAndRemove(
+            edit("update", live = true, draft = false),
+            edit("remove", live = false, draft = true)
+          )
+        )
+      )
+    }
+
+    "rejects both sides of a mixed operation before writing when its removal targets live" in {
+      configureV1(List("update", "remove"))
+      assertDeniedWithoutEffects(
+        submitV1(
+          UpdateAndRemove(
+            edit("update", live = false, draft = true),
+            edit("remove", live = true, draft = false)
+          )
+        )
+      )
+    }
+
+    List(true, false).foreach { editorialIsUpdate =>
+      s"rejects both live targets when editorial is ${if (editorialIsUpdate) "the update"
+        else "the removal"} and only commercial launch is granted" in {
+        configureV1(List("editorial"), List("commercial"))
+        when(
+          permissions.hasPermission(Permissions.LaunchCommercialFronts, email)
+        ).thenReturn(true)
+        val updateId = if (editorialIsUpdate) "editorial" else "commercial"
+        val removeId = if (editorialIsUpdate) "commercial" else "editorial"
+        assertDeniedWithoutEffects(
+          submitV1(
+            UpdateAndRemove(
+              edit(updateId, live = true, draft = false),
+              edit(removeId, live = true, draft = false)
+            )
+          )
+        )
+      }
+    }
+
+    "rejects a mixed operation on the same collection before writing" in {
+      configureV1(List("collection"))
+      assertDeniedWithoutEffects(
+        submitV1(
+          UpdateAndRemove(
+            edit("collection", live = false, draft = true),
+            edit("collection", live = true, draft = false)
+          )
+        )
+      )
+    }
+
+    "rejects live edits if front configuration is unavailable" in {
+      configureV1(List("collection"))
+      when(configAgent.get).thenReturn(None)
+      val result =
+        submitV1(Update(edit("collection", live = true, draft = false)))
+      status(result) shouldBe SERVICE_UNAVAILABLE
+      mockingDetails(updateActions).getInvocations.size() shouldBe 0
+      presses shouldBe Nil
+      mockingDetails(structuredLogger).getInvocations.size() shouldBe 0
+    }
+
+    "allows draft edits without launch permission" in {
+      configureV1(List("collection"))
+      val result =
+        submitV1(Update(edit("collection", live = false, draft = true)))
+
+      status(result) shouldBe OK
+      mockingDetails(updateActions).getInvocations.size() shouldBe 1
+      presses shouldBe List(PressCommand(Set("collection"), draft = true))
+    }
+
+    "allows live edits with launch permission" in {
+      configureV1(List("collection"))
+      when(permissions.hasPermission(Permissions.LaunchEditorialFronts, email))
+        .thenReturn(true)
+      val result =
+        submitV1(Update(edit("collection", live = true, draft = false)))
+
+      status(result) shouldBe OK
+      mockingDetails(updateActions).getInvocations.size() shouldBe 1
+      presses shouldBe List(PressCommand(Set("collection"), live = true))
+    }
+
+    "allows live removals with launch permission" in {
+      configureV1(List("collection"))
+      when(permissions.hasPermission(Permissions.LaunchEditorialFronts, email))
+        .thenReturn(true)
+      val result =
+        submitV1(Remove(edit("collection", live = true, draft = false)))
+
+      status(result) shouldBe OK
+      mockingDetails(updateActions).getInvocations.size() shouldBe 1
+      presses shouldBe List(PressCommand(Set("collection"), live = true))
+    }
+
+    "allows both live targets when the user has launch permission for each" in {
+      configureV1(List("editorial"), List("commercial"))
+      when(permissions.hasPermission(Permissions.LaunchEditorialFronts, email))
+        .thenReturn(true)
+      when(permissions.hasPermission(Permissions.LaunchCommercialFronts, email))
+        .thenReturn(true)
+      val result = submitV1(
+        UpdateAndRemove(
+          edit("editorial", live = true, draft = false),
+          edit("commercial", live = true, draft = false)
+        )
+      )
+
+      status(result) shouldBe OK
+      mockingDetails(updateActions).getInvocations.size() shouldBe 2
+      presses shouldBe List(
+        PressCommand(Set("editorial", "commercial"), live = true)
+      )
+    }
+
+    "presses draft as well when a live edit has no separate draft" in {
+      configureV1(List("collection"))
+      when(permissions.hasPermission(Permissions.LaunchEditorialFronts, email))
+        .thenReturn(true)
+      val collection = CollectionJson(
+        List(Trail("article", 0, Some("Test Editor"), None, None)),
+        None,
+        None,
+        new DateTime(0),
+        "Test Editor",
+        email,
+        None,
+        None,
+        None,
+        None
+      )
+      when(
+        updateActions.updateCollectionList(
+          anyString(),
+          any(classOf[UpdateList]),
+          any(classOf[User])
+        )
+      ).thenReturn(Future.successful(Some(collection)))
+
+      val result =
+        submitV1(Update(edit("collection", live = true, draft = false)))
+      status(result) shouldBe OK
+      presses shouldBe List(
+        PressCommand(Set("collection"), live = true, draft = true)
+      )
+    }
+
+    "allows a mixed operation with launch permission only for its live target and presses each stage correctly" in {
+      configureV1(List("draft"), List("live"))
+      when(permissions.hasPermission(Permissions.LaunchCommercialFronts, email))
+        .thenReturn(true)
+      val result = submitV1(
+        UpdateAndRemove(
+          edit("draft", live = false, draft = true),
+          edit("live", live = true, draft = false)
+        )
+      )
+
+      status(result) shouldBe OK
+      mockingDetails(updateActions).getInvocations.size() shouldBe 2
+      val pressTargets = presses.flatMap { command =>
+        command.collectionIds.toList.flatMap { id =>
+          List(
+            Option.when(command.live)(id -> "live"),
+            Option.when(command.draft)(id -> "draft")
+          ).flatten
+        }
+      }.toSet
+      pressTargets shouldBe Set("draft" -> "draft", "live" -> "live")
+    }
+
+    "allows a live update and draft removal with launch permission for the update" in {
+      configureV1(List("draft"), List("live"))
+      when(permissions.hasPermission(Permissions.LaunchCommercialFronts, email))
+        .thenReturn(true)
+      val result = submitV1(
+        UpdateAndRemove(
+          edit("live", live = true, draft = false),
+          edit("draft", live = false, draft = true)
+        )
+      )
+
+      status(result) shouldBe OK
+      presses.toSet shouldBe Set(
+        PressCommand(Set("live"), live = true),
+        PressCommand(Set("draft"), draft = true)
+      )
+    }
+
+    "presses the draft of a live target without a separate draft in a combined edit" in {
+      configureV1(List("draft"), List("live"))
+      when(permissions.hasPermission(Permissions.LaunchCommercialFronts, email))
+        .thenReturn(true)
+      val collection = CollectionJson(
+        List(Trail("article", 0, Some("Test Editor"), None, None)),
+        None,
+        None,
+        new DateTime(0),
+        "Test Editor",
+        email,
+        None,
+        None,
+        None,
+        None
+      )
+      when(
+        updateActions.updateCollectionList(
+          anyString(),
+          any(classOf[UpdateList]),
+          any(classOf[User])
+        )
+      ).thenReturn(Future.successful(Some(collection)))
+      val result = submitV1(
+        UpdateAndRemove(
+          edit("live", live = true, draft = false),
+          edit("draft", live = false, draft = true)
+        )
+      )
+
+      status(result) shouldBe OK
+      presses.toSet shouldBe Set(
+        PressCommand(Set("live"), live = true, draft = true),
+        PressCommand(Set("draft"), draft = true)
+      )
+    }
+
+    "does not press a live target that was not updated" in {
+      configureV1(List("draft", "live"))
+      when(permissions.hasPermission(Permissions.LaunchEditorialFronts, email))
+        .thenReturn(true)
+      when(
+        updateActions.updateCollectionList(
+          anyString(),
+          any(classOf[UpdateList]),
+          any(classOf[User])
+        )
+      ).thenReturn(Future.successful(None))
+      val result = submitV1(
+        UpdateAndRemove(
+          edit("live", live = true, draft = false),
+          edit("draft", live = false, draft = true)
+        )
+      )
+
+      status(result) shouldBe OK
+      presses shouldBe List(PressCommand(Set("draft"), draft = true))
+    }
+  }
+
+  override protected def afterAll(): Unit =
+    try Await.result(components.application.stop(), 10.seconds)
+    finally super.afterAll()
+}
