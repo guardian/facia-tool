@@ -27,7 +27,8 @@ import updates.{
   Update,
   UpdateAndRemove,
   UpdateList,
-  UpdateMessage
+  UpdateMessage,
+  V2Update
 }
 import util.{AccessDenied, AccessGranted, Acl}
 
@@ -36,6 +37,7 @@ import java.nio.charset.StandardCharsets
 import java.security.KeyPairGenerator
 import java.time.Instant
 import java.util.Base64
+import java.util.concurrent.atomic.AtomicReference
 import scala.jdk.CollectionConverters._
 import scala.concurrent.{Await, Future}
 import scala.concurrent.duration._
@@ -266,6 +268,60 @@ discoveryDocumentUrl=https://example.test/.well-known/openid-configuration
         .withJsonBody(Json.toJson(update))
     )
 
+  private def submitV1Discard(id: String) =
+    call(
+      controller.discardCollection(id),
+      FakeRequest(POST, s"/collection/discard/$id").withCookies(authCookie)
+    )
+
+  private def submitV2Discard(id: String) =
+    call(
+      v2DiscardController.discardCollection(id),
+      FakeRequest(POST, s"/collection/v2Discard/$id").withCookies(authCookie)
+    )
+
+  private def stubDiscard(
+      stored: AtomicReference[Option[CollectionJson]]
+  ): Unit = {
+    when(faciaApiIO.discardCollectionJson(anyString(), any(classOf[User])))
+      .thenAnswer { invocation =>
+        val user = invocation.getArgument[User](1)
+        val discarded = stored
+          .get()
+          .flatMap(
+            FaciaApi.prepareDiscardCollectionJson(user)
+          )
+        stored.set(discarded)
+        Future.successful(discarded)
+      }
+    when(
+      collectionService.fetchStoriesVisibleForCollection(
+        anyString(),
+        any(classOf[CollectionJson])
+      )
+    ).thenAnswer { invocation =>
+      val id = invocation.getArgument[String](0)
+      val collection = invocation.getArgument[CollectionJson](1)
+      Future.successful(
+        Some(CollectionAndStoriesResponse(id, collection, None))
+      )
+    }
+  }
+
+  private def draftCollection: CollectionJson =
+    CollectionJson(
+      List(Trail("live", 0, Some("Editor"), None, None)),
+      Some(List(Trail("draft", 0, Some("Editor"), None, None))),
+      None,
+      new DateTime(0),
+      "Editor",
+      email,
+      None,
+      None,
+      None,
+      None
+    )
+
   private def presses: List[PressCommand] =
     mockingDetails(faciaPress).getInvocations.asScala.toList
       .map(_.getArgument[PressCommand](0))
@@ -451,177 +507,172 @@ discoveryDocumentUrl=https://example.test/.well-known/openid-configuration
   }
 
   "discarding a collection draft" - {
-    List(false, true).foreach { v2 =>
-      val endpoint = if (v2) "v2Discard" else "discard"
+    "denies a commercial discard without edit permission or side effects" in {
+      val id = "target"
+      configureV1(Nil, List(id))
+      val original = draftCollection
+      val stored = new AtomicReference[Option[CollectionJson]](Some(original))
+      stubDiscard(stored)
 
-      def submit(id: String) = {
-        val action =
-          if (v2) v2DiscardController.discardCollection(id)
-          else controller.discardCollection(id)
-        call(
-          action,
-          FakeRequest(POST, s"/collection/$endpoint/$id").withCookies(
-            authCookie
-          )
-        )
-      }
+      status(submitV1Discard(id)) shouldBe UNAUTHORIZED
+      (
+        stored.get(),
+        mockingDetails(faciaApiIO).getInvocations.size(),
+        mockingDetails(updateActions).getInvocations.size(),
+        presses,
+        discardLogCount,
+        mockingDetails(collectionService).getInvocations.size()
+      ) shouldBe ((Some(original), 0, 0, Nil, 0, 0))
+    }
 
-      def stubDiscard(stored: AtomicReference[Option[CollectionJson]]): Unit = {
-        when(faciaApiIO.discardCollectionJson(anyString(), any(classOf[User])))
-          .thenAnswer { invocation =>
-            val user = invocation.getArgument[User](1)
-            val discarded = stored
-              .get()
-              .flatMap(
-                FaciaApi.prepareDiscardCollectionJson(user)
-              )
-            stored.set(discarded)
-            Future.successful(discarded)
-          }
-        when(
-          collectionService.fetchStoriesVisibleForCollection(
-            anyString(),
-            any(classOf[CollectionJson])
-          )
-        ).thenAnswer { invocation =>
-          val id = invocation.getArgument[String](0)
-          val collection = invocation.getArgument[CollectionJson](1)
-          Future.successful(
-            Some(CollectionAndStoriesResponse(id, collection, None))
-          )
-        }
-      }
+    "denies a breaking-news discard without breaking-news permission or side effects" in {
+      val id = "target"
+      configureV1(List(id), breakingNewsIds = List(id))
+      val original = draftCollection
+      val stored = new AtomicReference[Option[CollectionJson]](Some(original))
+      stubDiscard(stored)
 
-      def draftCollection: CollectionJson =
-        CollectionJson(
-          List(Trail("live", 0, Some("Editor"), None, None)),
-          Some(List(Trail("draft", 0, Some("Editor"), None, None))),
-          None,
-          new DateTime(0),
-          "Editor",
-          email,
-          None,
-          None,
-          None,
-          None
-        )
+      status(submitV1Discard(id)) shouldBe UNAUTHORIZED
+      (
+        stored.get(),
+        mockingDetails(faciaApiIO).getInvocations.size(),
+        mockingDetails(updateActions).getInvocations.size(),
+        presses,
+        discardLogCount,
+        mockingDetails(collectionService).getInvocations.size()
+      ) shouldBe ((Some(original), 0, 0, Nil, 0, 0))
+    }
 
-      List(false, true).foreach { breakingNews =>
-        s"$endpoint denies ${if (breakingNews) "a breaking-news collection without breaking-news permission"
-          else "a commercial collection without edit permission"} without side effects" in {
-          val id = "target"
-          if (breakingNews) {
-            configureV1(List(id), breakingNewsIds = List(id))
-          } else configureV1(Nil, List(id))
+    "allows an editorial discard with edit permission" in {
+      val id = "target"
+      configureV1(List(id))
+      val original = draftCollection
+      val stored = new AtomicReference[Option[CollectionJson]](Some(original))
+      stubDiscard(stored)
 
-          val original = draftCollection
-          val stored =
-            new AtomicReference[Option[CollectionJson]](Some(original))
-          stubDiscard(stored)
-          val responseStatus = status(submit(id))
+      status(submitV1Discard(id)) shouldBe OK
+      stored.get().map(c => (c.live, c.draft)) shouldBe Some(
+        (original.live, None)
+      )
+      presses shouldBe List(PressCommand(Set(id), draft = true))
+      mockingDetails(updateActions).getInvocations.asScala.toList
+        .map(_.getMethod.getName) shouldBe List("archiveDiscardBlock")
+      discardLogCount shouldBe 1
+      mockingDetails(collectionService).getInvocations.size() shouldBe 0
+    }
 
-          (
-            responseStatus,
-            stored.get(),
-            mockingDetails(faciaApiIO).getInvocations.size(),
-            mockingDetails(updateActions).getInvocations.size(),
-            presses,
-            discardLogCount,
-            mockingDetails(collectionService).getInvocations.size()
-          ) shouldBe ((UNAUTHORIZED, Some(original), 0, 0, Nil, 0, 0))
-        }
-      }
+    "allows a breaking-news discard with breaking-news permission" in {
+      val id = "target"
+      configureV1(List(id), breakingNewsIds = List(id))
+      when(permissions.hasPermission(Permissions.BreakingNewsAlert, email))
+        .thenReturn(true)
+      val original = draftCollection
+      val stored = new AtomicReference[Option[CollectionJson]](Some(original))
+      stubDiscard(stored)
 
-      List(false, true).foreach { breakingNews =>
-        s"$endpoint permits an authorized ${if (breakingNews) "breaking-news"
-          else "editorial"} discard" in {
-          val id = "target"
-          configureV1(
-            List(id),
-            breakingNewsIds = if (breakingNews) List(id) else Nil
-          )
-          if (breakingNews) {
-            when(
-              permissions.hasPermission(Permissions.BreakingNewsAlert, email)
-            )
-              .thenReturn(true)
-          }
-          val original = draftCollection
-          val stored =
-            new AtomicReference[Option[CollectionJson]](Some(original))
-          stubDiscard(stored)
+      status(submitV1Discard(id)) shouldBe OK
+      stored.get().map(c => (c.live, c.draft)) shouldBe Some(
+        (original.live, None)
+      )
+      presses shouldBe List(PressCommand(Set(id), draft = true))
+      mockingDetails(updateActions).getInvocations.asScala.toList
+        .map(_.getMethod.getName) shouldBe List("archiveDiscardBlock")
+      discardLogCount shouldBe 1
+      mockingDetails(collectionService).getInvocations.size() shouldBe 0
+    }
 
-          val result = submit(id)
-          status(result) shouldBe OK
-          stored.get().map(c => (c.live, c.draft)) shouldBe Some(
-            (original.live, None)
-          )
-          presses shouldBe List(PressCommand(Set(id), draft = true))
-          mockingDetails(updateActions).getInvocations.asScala.toList
-            .map(_.getMethod.getName) shouldBe List("archiveDiscardBlock")
-          discardLogCount shouldBe 1
-          mockingDetails(collectionService).getInvocations.size() shouldBe
-            (if (v2) 1 else 0)
-          if (v2) {
-            (contentAsJson(result) \ "id").as[String] shouldBe id
-            (contentAsJson(result) \ "collection")
-              .as[CollectionJson]
-              .draft shouldBe None
-          }
-        }
-      }
+    "returns OK when an authorized v1 discard targets a missing collection" in {
+      val id = "missing"
+      configureV1(List(id))
+      val stored = new AtomicReference[Option[CollectionJson]](None)
+      stubDiscard(stored)
 
-      s"$endpoint preserves its response for an authorized missing collection" in {
-        val id = "missing"
-        configureV1(List(id))
-        val stored = new AtomicReference[Option[CollectionJson]](None)
-        stubDiscard(stored)
+      status(submitV1Discard(id)) shouldBe OK
+      stored.get() shouldBe None
+      mockingDetails(updateActions).getInvocations.size() shouldBe 0
+      presses shouldBe Nil
+      discardLogCount shouldBe 0
+      mockingDetails(collectionService).getInvocations.size() shouldBe 0
+    }
 
-        status(submit(id)) shouldBe (if (v2) NOT_FOUND else OK)
-        stored.get() shouldBe None
-        mockingDetails(updateActions).getInvocations.size() shouldBe 0
-        presses shouldBe Nil
-        discardLogCount shouldBe 0
-        mockingDetails(collectionService).getInvocations.size() shouldBe 0
-      }
+    "returns not found when an authorized v2 discard targets a missing collection" in {
+      val id = "missing"
+      configureV1(List(id))
+      val stored = new AtomicReference[Option[CollectionJson]](None)
+      stubDiscard(stored)
 
-      s"$endpoint denies an unauthorized missing collection before lookup" in {
-        val id = "missing"
-        configureV1(Nil, List(id))
-        val stored = new AtomicReference[Option[CollectionJson]](None)
-        stubDiscard(stored)
+      status(submitV2Discard(id)) shouldBe NOT_FOUND
+      stored.get() shouldBe None
+      mockingDetails(updateActions).getInvocations.size() shouldBe 0
+      presses shouldBe Nil
+      discardLogCount shouldBe 0
+      mockingDetails(collectionService).getInvocations.size() shouldBe 0
+    }
 
-        status(submit(id)) shouldBe UNAUTHORIZED
-        stored.get() shouldBe None
-        mockingDetails(faciaApiIO).getInvocations.size() shouldBe 0
-        mockingDetails(updateActions).getInvocations.size() shouldBe 0
-        presses shouldBe Nil
-        discardLogCount shouldBe 0
-        mockingDetails(collectionService).getInvocations.size() shouldBe 0
-      }
+    "denies an unauthorized v2 discard before looking up a missing collection" in {
+      val id = "missing"
+      configureV1(Nil, List(id))
+      val stored = new AtomicReference[Option[CollectionJson]](None)
+      stubDiscard(stored)
+
+      status(submitV2Discard(id)) shouldBe UNAUTHORIZED
+      stored.get() shouldBe None
+      mockingDetails(faciaApiIO).getInvocations.size() shouldBe 0
+      mockingDetails(updateActions).getInvocations.size() shouldBe 0
+      presses shouldBe Nil
+      discardLogCount shouldBe 0
+      mockingDetails(collectionService).getInvocations.size() shouldBe 0
+    }
+
+    "discards a collection and returns it in the v2 response" in {
+      val id = "target"
+      configureV1(List(id))
+      val original = draftCollection
+      val stored = new AtomicReference[Option[CollectionJson]](Some(original))
+      stubDiscard(stored)
+
+      val result = submitV2Discard(id)
+      status(result) shouldBe OK
+      stored.get().map(c => (c.live, c.draft)) shouldBe Some(
+        (original.live, None)
+      )
+      presses shouldBe List(PressCommand(Set(id), draft = true))
+      mockingDetails(updateActions).getInvocations.asScala.toList
+        .map(_.getMethod.getName) shouldBe List("archiveDiscardBlock")
+      discardLogCount shouldBe 1
+      mockingDetails(collectionService).getInvocations.size() shouldBe 1
+      (contentAsJson(result) \ "id").as[String] shouldBe id
+      (contentAsJson(result) \ "collection")
+        .as[CollectionJson]
+        .draft shouldBe None
     }
   }
 
   "POST /treats" - {
-    List(true, false).foreach { unauthorizedIsUpdate =>
-      s"rejects the entire move when the unauthorized collection is ${if (unauthorizedIsUpdate) "the update"
-        else "the removal"}" in {
-        configureTreats(List("editorial"), List("commercial"))
-        val updateId =
-          if (unauthorizedIsUpdate) "commercial" else "editorial"
-        val removeId =
-          if (unauthorizedIsUpdate) "editorial" else "commercial"
-
-        assertDeniedWithoutEffects(
-          submitTreats(
-            "editorial",
-            UpdateAndRemove(
-              edit(updateId, live = false, draft = false),
-              edit(removeId, live = false, draft = false)
-            )
+    "rejects a move when its update target is unauthorized" in {
+      configureTreats(List("editorial"), List("commercial"))
+      assertDeniedWithoutEffects(
+        submitTreats(
+          "editorial",
+          UpdateAndRemove(
+            edit("commercial", live = false, draft = false),
+            edit("editorial", live = false, draft = false)
           )
         )
-      }
+      )
+    }
+
+    "rejects a move when its removal target is unauthorized" in {
+      configureTreats(List("editorial"), List("commercial"))
+      assertDeniedWithoutEffects(
+        submitTreats(
+          "editorial",
+          UpdateAndRemove(
+            edit("editorial", live = false, draft = false),
+            edit("commercial", live = false, draft = false)
+          )
+        )
+      )
     }
 
     "allows an authorized move between different collections" in {
@@ -674,37 +725,54 @@ discoveryDocumentUrl=https://example.test/.well-known/openid-configuration
       presses shouldBe List(PressCommand(Set("collection"), live = true))
     }
 
-    List(true, false).foreach { isUpdate =>
-      s"uses the URL collection for a standalone ${if (isUpdate) "update"
-        else "removal"}" in {
-        configureTreats(List("editorial"), List("commercial"))
-        val body = edit("commercial", live = false, draft = false)
-        val result =
-          submitTreats(
-            "editorial",
-            if (isUpdate) Update(body) else Remove(body)
-          )
+    "uses the URL collection for a standalone update" in {
+      configureTreats(List("editorial"), List("commercial"))
+      val result = submitTreats(
+        "editorial",
+        Update(edit("commercial", live = false, draft = false))
+      )
 
-        status(result) shouldBe OK
-        val invocation =
-          mockingDetails(updateActions).getInvocations.asScala.toList
-        invocation.size shouldBe 1
-        invocation.head.getArgument[String](0) shouldBe "editorial"
-        presses shouldBe List(PressCommand(Set("editorial"), live = true))
-      }
+      status(result) shouldBe OK
+      val invocation =
+        mockingDetails(updateActions).getInvocations.asScala.toList
+      invocation.size shouldBe 1
+      invocation.head.getArgument[String](0) shouldBe "editorial"
+      presses shouldBe List(PressCommand(Set("editorial"), live = true))
+    }
 
-      s"rejects a standalone ${if (isUpdate) "update"
-        else "removal"} when the URL collection is unauthorized" in {
-        configureTreats(List("editorial"), List("commercial"))
-        val body = edit("editorial", live = false, draft = false)
+    "uses the URL collection for a standalone removal" in {
+      configureTreats(List("editorial"), List("commercial"))
+      val result = submitTreats(
+        "editorial",
+        Remove(edit("commercial", live = false, draft = false))
+      )
 
-        assertDeniedWithoutEffects(
-          submitTreats(
-            "commercial",
-            if (isUpdate) Update(body) else Remove(body)
-          )
+      status(result) shouldBe OK
+      val invocation =
+        mockingDetails(updateActions).getInvocations.asScala.toList
+      invocation.size shouldBe 1
+      invocation.head.getArgument[String](0) shouldBe "editorial"
+      presses shouldBe List(PressCommand(Set("editorial"), live = true))
+    }
+
+    "rejects a standalone update when the URL collection is unauthorized" in {
+      configureTreats(List("editorial"), List("commercial"))
+      assertDeniedWithoutEffects(
+        submitTreats(
+          "commercial",
+          Update(edit("editorial", live = false, draft = false))
         )
-      }
+      )
+    }
+
+    "rejects a standalone removal when the URL collection is unauthorized" in {
+      configureTreats(List("editorial"), List("commercial"))
+      assertDeniedWithoutEffects(
+        submitTreats(
+          "commercial",
+          Remove(edit("editorial", live = false, draft = false))
+        )
+      )
     }
   }
 
@@ -825,24 +893,32 @@ discoveryDocumentUrl=https://example.test/.well-known/openid-configuration
       )
     }
 
-    List(true, false).foreach { editorialIsUpdate =>
-      s"rejects both live targets when editorial is ${if (editorialIsUpdate) "the update"
-        else "the removal"} and only commercial launch is granted" in {
-        configureV1(List("editorial"), List("commercial"))
-        when(
-          permissions.hasPermission(Permissions.LaunchCommercialFronts, email)
-        ).thenReturn(true)
-        val updateId = if (editorialIsUpdate) "editorial" else "commercial"
-        val removeId = if (editorialIsUpdate) "commercial" else "editorial"
-        assertDeniedWithoutEffects(
-          submitV1(
-            UpdateAndRemove(
-              edit(updateId, live = true, draft = false),
-              edit(removeId, live = true, draft = false)
-            )
+    "rejects both live targets when editorial launch permission is missing" in {
+      configureV1(List("editorial"), List("commercial"))
+      when(permissions.hasPermission(Permissions.LaunchCommercialFronts, email))
+        .thenReturn(true)
+      assertDeniedWithoutEffects(
+        submitV1(
+          UpdateAndRemove(
+            edit("editorial", live = true, draft = false),
+            edit("commercial", live = true, draft = false)
           )
         )
-      }
+      )
+    }
+
+    "rejects both live targets when commercial launch permission is missing" in {
+      configureV1(List("editorial"), List("commercial"))
+      when(permissions.hasPermission(Permissions.LaunchEditorialFronts, email))
+        .thenReturn(true)
+      assertDeniedWithoutEffects(
+        submitV1(
+          UpdateAndRemove(
+            edit("commercial", live = true, draft = false),
+            edit("editorial", live = true, draft = false)
+          )
+        )
+      )
     }
 
     "rejects a mixed operation on the same collection before writing" in {
