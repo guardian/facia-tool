@@ -2,9 +2,18 @@ import pageConfig from 'util/extractConfigFromPage';
 
 const previewPRODDomain = 'preview.gutools.co.uk';
 const previewCODEDomain = 'preview.code.dev-gutools.co.uk';
-const emailLiveUrlCODE =
-	'https://email-rendering.code.dev-guardianapis.com/fronts/';
-const emailLiveUrlPROD = 'https://email-rendering.guardianapis.com/fronts/';
+
+const emailPreviewPRODDomain = 'email-rendering-preview.gutools.co.uk';
+const emailPreviewCODEDomain = 'email-rendering-preview.code.dev-gutools.co.uk';
+/**
+ * We use email-rendering-preview even for 'Live' because it supports pan-domain-auth and email-rendering.guardianapis.com does not (yet)
+ *
+ * TODO: Update this when email-rendering.guardianapis.com supports panda
+ */
+const emailPreviewUrlPROD = `https://${emailPreviewPRODDomain}/fronts/`;
+const emailPreviewUrlCODE = `https://${emailPreviewCODEDomain}/fronts/`;
+const emailLiveUrlPROD = emailPreviewUrlPROD;
+const emailLiveUrlCODE = emailPreviewUrlCODE;
 
 export default {
 	base: {
@@ -44,8 +53,8 @@ export default {
 	atomWorkshopUrlPROD: 'https://atomworkshop.gutools.co.uk',
 	previewUrlCODE: `https://${previewCODEDomain}/responsive-viewer/https://${previewCODEDomain}/`,
 	previewUrlPROD: `https://${previewPRODDomain}/responsive-viewer/https://${previewPRODDomain}/`,
-	emailPreviewUrlCODE: `https://${previewCODEDomain}/responsive-viewer/https://email-rendering-preview.code.dev-gutools.co.uk/fronts/`,
-	emailPreviewUrlPROD: `https://${previewPRODDomain}/responsive-viewer/https://email-rendering-preview.gutools.co.uk/fronts/`,
+	emailPreviewUrlCODE: `https://${previewCODEDomain}/responsive-viewer/${emailPreviewUrlCODE}`,
+	emailPreviewUrlPROD: `https://${previewPRODDomain}/responsive-viewer/${emailPreviewUrlPROD}`,
 	liveUrlCODE: 'https://m.code.dev-theguardian.com/',
 	liveUrlPROD: 'https://www.theguardian.com/',
 	emailLiveUrlCODE,
