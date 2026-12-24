@@ -147,19 +147,30 @@ class FaciaToolController(
   }
 
   def discardCollection(collectionId: String) = AccessAPIAuthAction.async {
-    request =>
-      val identity = request.user
-      val futureCollectionJson =
-        faciaApiIO.discardCollectionJson(collectionId, identity)
-      futureCollectionJson.map { maybeCollectionJson =>
-        maybeCollectionJson.foreach { b =>
-          updateActions.archiveDiscardBlock(collectionId, b, identity)
-          faciaPress.press(PressCommand.forOneId(collectionId).withPressDraft())
-          structuredLogger.putLog(
-            LogUpdate(DiscardUpdate(collectionId), identity.email)
+    implicit request =>
+      withModifyPermissionForCollections(Set(collectionId)) {
+        val collectionPriorities =
+          collectionPermissions.getFrontsPermissionsPriorityByCollectionId(
+            collectionId
           )
+
+        withModifyGroupPermissionForCollections(collectionPriorities, Set()) {
+          val identity = request.user
+          val futureCollectionJson =
+            faciaApiIO.discardCollectionJson(collectionId, identity)
+          futureCollectionJson.map { maybeCollectionJson =>
+            maybeCollectionJson.foreach { b =>
+              updateActions.archiveDiscardBlock(collectionId, b, identity)
+              faciaPress.press(
+                PressCommand.forOneId(collectionId).withPressDraft()
+              )
+              structuredLogger.putLog(
+                LogUpdate(DiscardUpdate(collectionId), identity.email)
+              )
+            }
+            NoCache(Ok)
+          }
         }
-        NoCache(Ok)
       }
   }
 
