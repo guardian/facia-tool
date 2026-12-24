@@ -9,7 +9,7 @@ import frontsapi.model.UpdateActions
 import org.apache.pekko.stream.Materializer
 import org.joda.time.DateTime
 import org.mockito.ArgumentMatchers.{any, anyString}
-import org.mockito.Mockito.{mockingDetails, reset, when}
+import org.mockito.Mockito.{mockingDetails, reset, times, verify, when}
 import org.scalatest.{BeforeAndAfterAll, BeforeAndAfterEach, FreeSpec, Matchers}
 import org.scalatestplus.mockito.MockitoSugar
 import permissions.Permissions
@@ -27,7 +27,8 @@ import updates.{
   Update,
   UpdateAndRemove,
   UpdateList,
-  UpdateMessage
+  UpdateMessage,
+  V2Update
 }
 import util.{AccessDenied, AccessGranted, Acl}
 
@@ -149,7 +150,8 @@ discoveryDocumentUrl=https://example.test/.well-known/openid-configuration
 
   private def configureV1(
       editorialIds: List[String],
-      commercialIds: List[String] = Nil
+      commercialIds: List[String] = Nil,
+      breakingNewsIds: List[String] = Nil
   ): Unit = {
     def front(ids: List[String], priority: String): FrontJson =
       FrontJson(
@@ -174,14 +176,16 @@ discoveryDocumentUrl=https://example.test/.well-known/openid-configuration
         ConfigJson(
           Map(
             "editorial" -> front(editorialIds, "editorial"),
-            "commercial" -> front(commercialIds, "commercial")
+            "commercial" -> front(commercialIds, "commercial"),
+            components.config.faciatool.breakingNewsFront -> front(
+              breakingNewsIds,
+              "editorial"
+            )
           ),
           Map.empty
         )
       )
     )
-    when(configAgent.getBreakingNewsCollectionIds).thenReturn(Set.empty)
-
     val collection = CollectionJson(
       List(Trail("article", 0, Some("Test Editor"), None, None)),
       Some(List(Trail("draft", 0, Some("Test Editor"), None, None))),
@@ -342,6 +346,166 @@ discoveryDocumentUrl=https://example.test/.well-known/openid-configuration
     ) shouldBe ((UNAUTHORIZED, 0, 0, 0, Nil, 0, 0))
   }
 
+  "collection authorization with an unavailable configuration" - {
+    val update = edit("target", live = false, draft = true)
+    val removal = edit("other", live = false, draft = true)
+    val collection = CollectionJson(
+      Nil,
+      None,
+      None,
+      new DateTime(0),
+      "Editor",
+      email,
+      None,
+      None,
+      None,
+      None
+    )
+    val operations = List(
+      "V1 collection read" -> (() =>
+        call(
+          controller.getCollection("target"),
+          FakeRequest(GET, "/collection/target").withCookies(authCookie)
+        )
+      ),
+      "V1 publish" -> (() =>
+        call(
+          controller.publishCollection("target"),
+          FakeRequest(POST, "/collection/publish/target").withCookies(
+            authCookie
+          )
+        )
+      ),
+      "V1 discard" -> (() =>
+        call(
+          controller.discardCollection("target"),
+          FakeRequest(POST, "/collection/discard/target").withCookies(
+            authCookie
+          )
+        )
+      ),
+      "V1 treats" -> (() => submitTreats("target", Update(update))),
+      "V1 combined edit" -> (() => submitV1(UpdateAndRemove(update, removal))),
+      "V2 edit" -> (() =>
+        call(
+          v2DiscardController.collectionEdits(),
+          FakeRequest(POST, "/v2Edits")
+            .withCookies(authCookie)
+            .withJsonBody(Json.toJson(V2Update("target", collection)))
+        )
+      ),
+      "V2 discard" -> (() =>
+        call(
+          v2DiscardController.discardCollection("target"),
+          FakeRequest(POST, "/collection/v2Discard/target")
+            .withCookies(authCookie)
+        )
+      ),
+      "V2 multi-collection read" -> (() =>
+        call(
+          v2DiscardController.getCollections(),
+          FakeRequest(POST, "/v2/collections")
+            .withCookies(authCookie)
+            .withJsonBody(
+              Json.toJson(
+                List(
+                  CollectionSpec("target", None),
+                  CollectionSpec("other", None)
+                )
+              )
+            )
+        )
+      )
+    )
+
+    operations.foreach { case (name, submit) =>
+      s"rejects $name before accessing or changing collections" in {
+        configureV1(List("target", "other"))
+        when(configAgent.get).thenReturn(None)
+
+        status(submit()) shouldBe SERVICE_UNAVAILABLE
+        mockingDetails(collectionService).getInvocations.size() shouldBe 0
+        mockingDetails(updateActions).getInvocations.size() shouldBe 0
+        mockingDetails(faciaApiIO).getInvocations.size() shouldBe 0
+        mockingDetails(s3FrontsApi).getInvocations.size() shouldBe 0
+        presses shouldBe Nil
+        mockingDetails(faciaPressTopic).getInvocations.size() shouldBe 0
+        mockingDetails(structuredLogger).getInvocations.size() shouldBe 0
+      }
+    }
+
+    "uses one snapshot for breaking-news and collection checks" in {
+      configureV1(List("target"), breakingNewsIds = List("target"))
+      val restrictedConfig = configAgent.get
+      configureV1(List("target"))
+      val unrestrictedConfig = configAgent.get
+      reset(configAgent)
+      when(configAgent.get).thenReturn(restrictedConfig, unrestrictedConfig)
+
+      assertDeniedWithoutEffects(submitV1(Update(update)))
+      verify(configAgent, times(1)).get
+    }
+
+    "uses one snapshot across breaking-news, edit and launch checks" in {
+      configureV1(List("target"))
+      val initialConfig = configAgent.get
+      configureV1(Nil, List("target"), breakingNewsIds = List("target"))
+      val laterConfig = configAgent.get
+      reset(configAgent)
+      when(configAgent.get).thenReturn(initialConfig, laterConfig)
+      when(permissions.hasPermission(Permissions.LaunchEditorialFronts, email))
+        .thenReturn(true)
+
+      status(
+        submitV1(Update(edit("target", live = true, draft = false)))
+      ) shouldBe OK
+      verify(configAgent, times(1)).get
+      mockingDetails(updateActions).getInvocations.size() shouldBe 1
+    }
+
+    "uses one snapshot for both targets of a combined edit" in {
+      configureV1(List("target", "other"))
+      val initialConfig = configAgent.get
+      configureV1(List("target"), List("other"))
+      val laterConfig = configAgent.get
+      reset(configAgent)
+      when(configAgent.get).thenReturn(initialConfig, laterConfig)
+
+      status(submitV1(UpdateAndRemove(update, removal))) shouldBe OK
+      verify(configAgent, times(1)).get
+      mockingDetails(updateActions).getInvocations.size() shouldBe 2
+    }
+
+    "permits a V2 read with no collection targets without configuration" in {
+      when(configAgent.get).thenReturn(None)
+      when(collectionService.fetchCollectionsAndStoriesVisible(Nil))
+        .thenReturn(Future.successful(Nil))
+
+      val result = call(
+        v2DiscardController.getCollections(),
+        FakeRequest(POST, "/v2/collections")
+          .withCookies(authCookie)
+          .withJsonBody(Json.toJson(List.empty[CollectionSpec]))
+      )
+
+      status(result) shouldBe OK
+      contentAsJson(result) shouldBe Json.arr()
+    }
+
+    "allows an authorized request after configuration becomes available" in {
+      configureV1(List("target"))
+      val availableConfig = configAgent.get
+      reset(configAgent)
+      when(configAgent.get).thenReturn(None, availableConfig)
+
+      status(submitV1(Update(update))) shouldBe SERVICE_UNAVAILABLE
+      mockingDetails(updateActions).getInvocations.size() shouldBe 0
+      status(submitV1(Update(update))) shouldBe OK
+      mockingDetails(updateActions).getInvocations.size() shouldBe 1
+      presses shouldBe List(PressCommand(Set("target"), draft = true))
+    }
+  }
+
   "discarding a collection draft" - {
     "denies a commercial discard without edit permission or side effects" in {
       val id = "target"
@@ -363,8 +527,7 @@ discoveryDocumentUrl=https://example.test/.well-known/openid-configuration
 
     "denies a breaking-news discard without breaking-news permission or side effects" in {
       val id = "target"
-      configureV1(List(id))
-      when(configAgent.getBreakingNewsCollectionIds).thenReturn(Set(id))
+      configureV1(List(id), breakingNewsIds = List(id))
       val original = draftCollection
       val stored = new AtomicReference[Option[CollectionJson]](Some(original))
       stubDiscard(stored)
@@ -400,8 +563,7 @@ discoveryDocumentUrl=https://example.test/.well-known/openid-configuration
 
     "allows a breaking-news discard with breaking-news permission" in {
       val id = "target"
-      configureV1(List(id))
-      when(configAgent.getBreakingNewsCollectionIds).thenReturn(Set(id))
+      configureV1(List(id), breakingNewsIds = List(id))
       when(permissions.hasPermission(Permissions.BreakingNewsAlert, email))
         .thenReturn(true)
       val original = draftCollection
@@ -635,7 +797,6 @@ discoveryDocumentUrl=https://example.test/.well-known/openid-configuration
       when(configAgent.get).thenReturn(
         Some(ConfigJson(Map("test" -> front), Map.empty))
       )
-      when(configAgent.getBreakingNewsCollectionIds).thenReturn(Set.empty)
 
       val updatedCollection = CollectionJson(
         List(Trail("article", 0, Some("Test Editor"), None, None)),
@@ -781,6 +942,27 @@ discoveryDocumentUrl=https://example.test/.well-known/openid-configuration
       mockingDetails(updateActions).getInvocations.size() shouldBe 0
       presses shouldBe Nil
       mockingDetails(structuredLogger).getInvocations.size() shouldBe 0
+    }
+
+    "rejects draft edits without side effects if front configuration is unavailable" in {
+      configureV1(Nil, List("commercial"))
+      acl.testUser(
+        Permissions.LaunchCommercialFronts,
+        "facia-tool-allow-launch-commercial-fronts-for-all"
+      )(email) shouldBe AccessDenied
+      when(configAgent.get).thenReturn(None)
+      val result =
+        submitV1(Update(edit("commercial", live = false, draft = true)))
+
+      (
+        status(result),
+        mockingDetails(updateActions).getInvocations.size(),
+        mockingDetails(faciaApiIO).getInvocations.size(),
+        mockingDetails(s3FrontsApi).getInvocations.size(),
+        presses,
+        mockingDetails(faciaPressTopic).getInvocations.size(),
+        mockingDetails(structuredLogger).getInvocations.size()
+      ) shouldBe ((SERVICE_UNAVAILABLE, 0, 0, 0, Nil, 0, 0))
     }
 
     "allows draft edits without launch permission" in {
