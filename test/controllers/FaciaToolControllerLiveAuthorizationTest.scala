@@ -36,6 +36,7 @@ import java.nio.charset.StandardCharsets
 import java.security.KeyPairGenerator
 import java.time.Instant
 import java.util.Base64
+import java.util.concurrent.atomic.AtomicReference
 import scala.jdk.CollectionConverters._
 import scala.concurrent.{Await, Future}
 import scala.concurrent.duration._
